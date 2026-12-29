@@ -113,11 +113,13 @@ async function scene(name, o = {}) {
 }
 const tap = (p, x, y) => p.evaluate(([x, y]) => document.getElementById('app').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: x, clientY: y })), [x, y]);
 const mash = (p) => p.evaluate(() => { let i = 0; window.masher = setInterval(() => { i++; document.getElementById('app').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: innerWidth * (0.08 + ((i * 37) % 85) / 100), clientY: innerHeight * (0.08 + ((i * 53) % 85) / 100) })); }, 100); });
+// Waits for the i-th phase of a list, counting repeats of the same name.
+const reach = (p, phases, i, timeout) => p.waitForFunction(([n, k]) => ph.filter((x) => x.n === n).length >= k, [phases[i], phases.slice(0, i + 1).filter((n) => n === phases[i]).length], { timeout, polling: 30 });
 // The shared promises: phases in order, the word on time, one saying per naming, nothing cut short by wild tapping.
 function contract(name, { phases, late, says, before = 0, colors = ['red', 'blue'], timeout = 60000 }) {
   check(`${name}: phases, timing and words`, async () => {
     const { ctx, p } = await scene(name, { settings: { on: colors } });
-    for (const n of phases) { await phase(p, n, timeout); await p.waitForTimeout(n === 'word' ? 700 : 900); await p.screenshot({ path: `/tmp/shots/${name}-${n}.png` }); }
+    for (const [i, n] of phases.entries()) { await reach(p, phases, i, timeout); await p.waitForTimeout(n === 'word' ? 700 : n === 'gone' ? 0 : 900); await p.screenshot({ path: `/tmp/shots/${name}-${i}-${n}.png` }); }
     await p.waitForFunction(() => window.ended, null, { timeout }); const r = await p.evaluate(() => ({ ph, log, errs })); assert.deepEqual(r.errs, []);
     const names = r.ph.map((x) => x.n), one = names.slice(0, names.lastIndexOf('gone') + 1); assert.deepEqual(names.filter((n) => phases.includes(n)).slice(0, phases.length), phases, one.join());
     const t = r.ph.find((x) => x.n === 'word').t - r.ph[0].t; assert.ok(t > late * 850 && t < late * 1150, `word after ${t}`);
@@ -125,7 +127,7 @@ function contract(name, { phases, late, says, before = 0, colors = ['red', 'blue
   });
   check(`${name}: wild tapping cuts no word`, async () => {
     const { ctx, p } = await scene(name, { w: 915, h: 412, settings: { on: colors } }); await mash(p);
-    for (const n of phases) { await p.waitForFunction((n) => ph.some((x) => x.n === n), n, { timeout, polling: 30 }); await p.waitForTimeout(500); await p.screenshot({ path: `/tmp/shots/${name}-${n}-wide.png` }); }
+    for (const [i, n] of phases.entries()) { await reach(p, phases, i, timeout); await p.waitForTimeout(500); await p.screenshot({ path: `/tmp/shots/${name}-${i}-${n}-wide.png` }); }
     await p.waitForFunction(() => window.ended, null, { timeout }); const r = await p.evaluate(() => ({ log, errs })); assert.deepEqual(r.errs, []);
     const w = pairs(r.log); assert.equal(w.filter((e) => colors.includes(e.id)).length, says * colors.length); for (const [i, e] of w.entries()) { assert.ok(e.len >= 690, `${e.id} ${e.len}`); if (i) assert.ok(e.t >= w[i - 1].t + w[i - 1].len - 1, 'overlap'); }
     await ctx.close();
@@ -147,6 +149,26 @@ check('tower: a tap swings the mallet at once and six balls line up', async () =
   assert.ok(d < 100, `${d}`); await mash(p); await phase(p, 'word');
   const row = await p.evaluate(() => { const b = []; st.scene.traverse((o) => { if (o.name === 'rolled') b.push([o.position.x, o.position.z]); }); return b; });
   assert.equal(row.length, 6); assert.ok(row.every((b) => Math.abs(b[1] - row[0][1]) < 0.02)); assert.equal(new Set(row.map((b) => b[0].toFixed(1))).size, 6); await ctx.close();
+});
+contract('garage', { phases: ['parade', 'enter', 'load', 'word', 'burst', 'word', 'leave'], late: 16, says: 2, timeout: 90000 });
+check('garage: gray goes in, color comes out, both languages are said', async () => {
+  const { ctx, p } = await scene('garage', { settings: { on: ['red', 'blue'] } }); const hex = () => p.evaluate(() => st.scene.getObjectByName('now').body.color.getHexString());
+  await phase(p, 'enter', 60000); assert.equal(await hex(), 'a9b0ba'); await phase(p, 'burst', 60000); await p.waitForTimeout(600); const id = await p.evaluate(() => document.getElementById('app').dataset.word); assert.equal(await hex(), id === 'red' ? 'ef2d3c' : '1f7cf2');
+  await phase(p, 'leave', 60000); const said = await p.evaluate((id) => log.filter((e) => e.on && e.id === id).map((e) => e.lang), id); assert.deepEqual([...said].sort(), ['en', 'ko']); await ctx.close();
+});
+check('garage: five colors use five different vehicles', async () => {
+  const { ctx, p } = await scene('garage'); await phase(p, 'enter', 60000); assert.deepEqual(await p.evaluate(() => { const k = []; st.scene.traverse((o) => { if (o.body && 'kind' in o) k.push(o.kind); }); return k.sort(); }), [0, 1, 2, 3, 4]); await ctx.close();
+});
+contract('bowling', { phases: ['parade', 'word', 'bowl', 'crash', 'animal', 'reset'], late: 6, says: 1, timeout: 90000 });
+check('bowling: the animal matches the color and an early tap waits for the word', async () => {
+  const { ctx, p } = await scene('bowling', { settings: { on: ['green', 'pink'] } }); await phase(p, 'word'); await p.waitForTimeout(300); await tap(p, 200, 500); await phase(p, 'animal');
+  const r = await p.evaluate(() => ({ big: st.scene.getObjectByName('big').colorId, word: document.getElementById('app').dataset.word, ph })), at = (n) => r.ph.find((x) => x.n === n).t;
+  assert.equal(r.big, r.word); assert.ok(at('bowl') >= at('gone')); assert.ok(at('bowl') - at('gone') < 250, `${at('bowl') - at('gone')}`); await ctx.close();
+});
+contract('houses', { phases: ['row', 'word', 'enter', 'load', 'word', 'lights', 'leave'], late: 7, says: 2, timeout: 90000 });
+check('houses: earlier balls stay on the floor within the limit', async () => {
+  const { ctx, p } = await scene('houses', { settings: { on: ['red', 'blue', 'green'] } }); await p.waitForFunction(() => ph.filter((x) => x.n === 'load').length === 3, null, { timeout: 100000 }); await p.waitForTimeout(1500);
+  const r = await p.evaluate(() => { const b = st.scene.getObjectByName('balls').userData.sim; return { n: b.count, max: b.max, kinds: new Set(b.color).size, low: [...b.color].filter((c, i) => b.pos[i * 3 + 1] < 1).length }; }); assert.equal(r.kinds, 3); assert.ok(r.n <= r.max); assert.ok(r.low > r.max * 0.4, JSON.stringify(r)); await ctx.close();
 });
 //--- end of scenes
 

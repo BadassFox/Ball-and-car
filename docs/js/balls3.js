@@ -100,6 +100,6 @@ export function ballMesh(stage, balls, { fixedColor } = {}) {
     }
     mesh.instanceMatrix.needsUpdate = true; if (painted) mesh.instanceColor.needsUpdate = true; mesh.boundingSphere = null;
   });
-  stage.scene.add(mesh); return mesh;
+  mesh.name = 'balls'; mesh.userData.sim = balls; stage.scene.add(mesh); return mesh;
 }
 export const ballHex = (id) => (id === 'white' ? '#f4f4f0' : id.startsWith('#') ? id : word(id).hex);
