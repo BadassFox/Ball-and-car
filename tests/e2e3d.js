@@ -15,7 +15,8 @@ let failed = 0;
 
 const stub = (ms) => `(() => { window.log = []; window.errs = [];
   addEventListener('error', e => errs.push(e.message)); addEventListener('unhandledrejection', e => errs.push(String(e.reason?.stack || e.reason)));
-  document.addEventListener('say', e => log.push({ ...e.detail, t: performance.now() })); let t;
+  document.addEventListener('say', e => log.push({ ...e.detail, t: performance.now() })); let t; window.ph = [];
+  addEventListener('DOMContentLoaded', () => { const a = document.getElementById('app'); new MutationObserver(() => { const n = a.dataset.phase; if (n && ph.at(-1)?.n !== n || n === 'word') if (!(ph.at(-1)?.n === n && performance.now() - ph.at(-1).t < 200)) ph.push({ n, t: performance.now() }); }).observe(a, { attributes: true, attributeFilter: ['data-phase'] }); });
   Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => [{ lang: 'en-US', localService: true }, { lang: 'ko_KR', localService: true }], speak(u) { t = setTimeout(() => u.onend?.(), ${ms}); }, cancel() { clearTimeout(t); } } });
   window.SpeechSynthesisUtterance = class { constructor(x) { this.text = x; } }; })();`;
 async function open({ w = 412, h = 915, voice = 700, settings = {} } = {}) {
@@ -64,6 +65,28 @@ check('stage: reset gives everything back', async () => {
   const { ctx, p } = await open(); await bare(p);
   const r = await p.evaluate(async () => { const nap = (n) => new Promise((r) => setTimeout(r, n)); const out = []; for (let i = 0; i < 4; i++) { st.reset(); for (let k = 0; k < 5; k++) st.scene.add(new T.Mesh(new T.SphereGeometry(1, 8, 8), new T.MeshLambertMaterial())); st.cut({ from: [0, 1, 10], at: [0, 1, 0], fit: [4, 4] }); await nap(300); out.push(st.stats().geometries); } return out; });
   assert.equal(r[1], r[3], r.join()); await ctx.close();
+});
+
+const word = async (id, lang, o = {}) => { const { ctx, p } = await open(o); await bare(p, o.pic); await p.evaluate(async ([id, lang]) => { const N = await import('./js/naming.js'); window.N = N; st.cut({ from: [0, 3, 10], at: [0, 1.5, 0], fit: [5, 5] }); await new Promise((r) => setTimeout(r, 300)); window.done = N.nameIt(st, id, lang, new AbortController().signal, { at: [0, 2.5, 0], height: 1.2 }); }, [id, lang]); return { ctx, p }; };
+for (const [ms, lo, hi] of [[700, 2900, 3250], [4000, 5900, 6350]]) check(`word: a ${ms} ms voice starts at once and the word stays long enough`, async () => {
+  const { ctx, p } = await word('red', 'en', { voice: ms }); await phase(p, 'gone');
+  const { ph, log } = await p.evaluate(() => ({ ph, log })), at = (n) => ph.find((x) => x.n === n).t;
+  assert.ok(log[0].t - at('word') < 100, `late ${log[0].t - at('word')}`); const d = at('gone') - at('word'); assert.ok(d >= lo && d <= hi, `stays ${d}`);
+  assert.equal(log.length, 2); assert.deepEqual(await p.evaluate('errs'), []); await ctx.close();
+});
+for (const [id, lang] of [['red', 'ko'], ['yellow', 'en']]) check(`word: turning the device keeps ${id}.${lang} on screen`, async () => {
+  const { ctx, p } = await word(id, lang); await phase(p, 'turn');
+  for (const [w, h] of [[412, 915], [915, 412]]) {
+    await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(600);
+    const b = await p.evaluate(() => { const g = st.scene.getObjectByName('word'), xs = [], ys = []; g.updateWorldMatrix(true, true); const s = g.userData; for (const x of [-1, 1]) for (const y of [-1, 1]) { const q = st.project(g.localToWorld(new T.Vector3((x * s.width) / 2, (y * s.height) / 2, 0)).toArray()); xs.push(q.x); ys.push(q.y); } return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; });
+    assert.ok(b[0] >= w * 0.04 && b[1] <= w * 0.96 && b[2] >= h * 0.04 && b[3] <= h * 0.96, `${w}x${h} ${b.map(Math.round)}`); assert.ok(b[3] - b[2] > 30);
+    await p.screenshot({ path: `/tmp/shots/word-${id}-${w}.png` });
+  }
+  await phase(p, 'gone'); assert.equal((await p.evaluate('log')).length, 2); await ctx.close();
+});
+check('word: white can be read on white', async () => {
+  const { ctx, p } = await word('white', 'en'); await phase(p, 'turn'); await p.waitForTimeout(200); await p.screenshot({ path: '/tmp/shots/word-white.png' });
+  const n = await count(p, 'r < 153 && g < 153 && b < 153', { x: 20, y: 200, width: 372, height: 500 }); assert.ok(n > 200, `${n}`); await ctx.close();
 });
 
 //--- scenes

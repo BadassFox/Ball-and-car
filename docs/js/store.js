@@ -24,6 +24,7 @@ export function settings() {
   if (!Array.isArray(mem.on) || COLORS.filter((c) => mem.on.includes(c.id)).length < 2) mem.on = defaults.on;
   return mem;
 }
+export const pace = (ms) => ms * PACE[settings().pace];
 export function save(change) {
   mem = { ...settings(), ...change };
   try { localStorage.setItem('settings', JSON.stringify(mem)); } catch { /* memory only */ }

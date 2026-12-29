@@ -2,10 +2,9 @@
 import { word } from './words.js';
 import { wait } from './clock.js';
 import { say, play, setMusic, activeLangs } from './sound.js';
-import { settings, PACE } from './store.js';
+export { pace } from './store.js';
 
 export const TURN = 3000;
-export const pace = (ms) => ms * PACE[settings().pace];
 
 export async function bigWord(root, id, signal, set) {
   const host = root.querySelector('.bigword'), w = word(id);

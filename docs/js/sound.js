@@ -35,12 +35,17 @@ export const suspend = () => ctx?.suspend();
 export const resume = () => ctx?.resume();
 
 // Music and effects drop right down while a word is being said, so nothing ever hides it.
-let mood = 1;
+// In the toys the action leads and music is a soft bed; after a word nearly everything hushes, so he can say it.
+export const BED = 0.22, HUSH_MUSIC = 0.04, HUSH_FX = 0.35;
+let mood = 1, bed = false, hushed = false;
 function levels() {
   if (!ctx) return;
-  fx.gain.setTargetAtTime(FX_LEVEL * (talking ? 0.1 : 1), ctx.currentTime, 0.03);
-  band.gain.setTargetAtTime(BAND_LEVEL * MUSIC[settings().music] * (talking ? 0.12 : mood), ctx.currentTime, 0.06);
+  const music = talking ? (bed ? 0.06 : 0.12) : hushed ? HUSH_MUSIC : mood * (bed ? BED : 1);
+  fx.gain.setTargetAtTime(FX_LEVEL * (talking ? 0.1 : hushed ? HUSH_FX : 1), ctx.currentTime, 0.03);
+  band.gain.setTargetAtTime(BAND_LEVEL * MUSIC[settings().music] * music, ctx.currentTime, 0.06);
 }
+export function setBed(on) { bed = on; levels(); }
+export function hush(on) { hushed = on; levels(); }
 function setTalking(on) { talking = on; levels(); }
 
 const last = {};
@@ -64,7 +69,7 @@ export function startMusic(name) {
     while (next < ctx.currentTime + 0.3) { if (MUSIC[settings().music]) playStep(ctx, band, song, step, next, layers); step++; next += SIXTEENTH; }
   }, 80);
 }
-export function stopMusic() { clearInterval(timer); timer = null; song = null; }
+export function stopMusic() { clearInterval(timer); timer = null; song = null; bed = hushed = false; levels(); }
 export function setMusic(howMany, loud = 1) { layers = howMany; mood = loud; levels(); }
 
 export function voiceFor(lang) {
