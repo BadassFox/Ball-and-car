@@ -14,7 +14,7 @@ export function showSign(stage, sign, at, height) {
     grow = Math.min(1, grow + (dt * 1000) / GROW); if (leaving) fade = Math.max(0, fade - (dt * 1000) / FADE);
     const cam = stage.camera; p.set(...(typeof at === 'function' ? at() : at)).applyMatrix4(cam.matrixWorldInverse);
     const halfH = Math.tan((cam.fov * Math.PI) / 360) * -p.z * 0.9, halfW = halfH * cam.aspect;
-    const s = Math.min(height, (halfW * 2) / width, (halfH * 1.1) / tall), hw = (width * s) / 2, hh = (tall * s) / 2;
+    const s = Math.min(height, (halfW * 2) / width, (halfH * 1.5) / tall), hw = (width * s) / 2, hh = (tall * s) / 2;
     p.x = Math.max(hw - halfW, Math.min(halfW - hw, p.x)); p.y = Math.max(hh - halfH, Math.min(halfH - hh, p.y));
     sign.position.copy(p.applyMatrix4(cam.matrixWorld)); sign.quaternion.copy(cam.quaternion);
     const e = 1 - (1 - grow) ** 3, sway = Math.sin(t * 4.5) * 0.05; sign.rotateY(sway * 3); sign.rotateZ(sway * 0.5);

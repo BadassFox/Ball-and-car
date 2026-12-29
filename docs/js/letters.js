@@ -1,5 +1,5 @@
 // Thick 3D words, numerals and shapes. Text is drawn with the device's own fonts, so Korean needs no font file.
-import { Group, Mesh, PlaneGeometry, MeshBasicMaterial, MeshStandardMaterial, CanvasTexture, Color, Shape, ExtrudeGeometry } from '../vendor/three.js';
+import { Group, Mesh, BufferGeometry, BufferAttribute, PlaneGeometry, MeshBasicMaterial, MeshStandardMaterial, CanvasTexture, Color, Shape, ExtrudeGeometry } from '../vendor/three.js';
 
 const FONT = '900 200px "Arial Rounded MT Bold", system-ui, "Noto Sans KR", sans-serif', LAYERS = 10, PAD = 30;
 function drawn(text, fill, edge) {
@@ -16,7 +16,10 @@ export function letters(text, hex) {
   const front = drawn(text, hex, white ? '#3c4a63' : null), side = drawn(text, dark, white ? '#3c4a63' : null), g = new Group();
   const plane = new PlaneGeometry(front.w, front.h), mat = (map) => new MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
   const a = mat(front.t), b = mat(side.t);
-  for (let i = 0; i < LAYERS; i++) { const m = new Mesh(plane, i === LAYERS - 1 ? a : b), back = LAYERS - 1 - i; m.position.set(0, -back * 0.008, -back * 0.03); m.renderOrder = 100 + i; g.add(m); }
+  const src = plane.attributes, pos = [], uv = [], nor = [], idx = []; // the sides are one mesh, furthest layer first
+  for (let back = LAYERS - 1; back > 0; back--) { const at = pos.length / 3; for (let k = 0; k < 4; k++) { pos.push(src.position.getX(k), src.position.getY(k) - back * 0.008, -back * 0.03); uv.push(src.uv.getX(k), src.uv.getY(k)); nor.push(0, 0, 1); } for (let k = 0; k < 6; k++) idx.push(at + plane.index.getX(k)); }
+  const sides = new BufferGeometry(); sides.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); sides.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); sides.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); sides.setIndex(idx);
+  for (const [i, m] of [new Mesh(sides, b), new Mesh(plane, a)].entries()) { m.renderOrder = 100 + i; g.add(m); }
   g.userData = { width: front.w, height: front.h, mats: [a, b] };
   return g;
 }

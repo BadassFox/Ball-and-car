@@ -170,6 +170,26 @@ check('houses: earlier balls stay on the floor within the limit', async () => {
   const { ctx, p } = await scene('houses', { settings: { on: ['red', 'blue', 'green'] } }); await p.waitForFunction(() => ph.filter((x) => x.n === 'load').length === 3, null, { timeout: 100000 }); await p.waitForTimeout(1500);
   const r = await p.evaluate(() => { const b = st.scene.getObjectByName('balls').userData.sim; return { n: b.count, max: b.max, kinds: new Set(b.color).size, low: [...b.color].filter((c, i) => b.pos[i * 3 + 1] < 1).length }; }); assert.equal(r.kinds, 3); assert.ok(r.n <= r.max); assert.ok(r.low > r.max * 0.4, JSON.stringify(r)); await ctx.close();
 });
+const rideOk = (r, voice) => {
+  assert.deepEqual(r.errs, []); const w = pairs(r.log), n = w.filter((e) => /^n\d+$/.test(e.id)); assert.equal(n.length, 30, `${n.length}`);
+  for (const [i, e] of n.entries()) { assert.equal(e.id, n[i % 10].id); assert.equal(e.lang, n[i - (i % 10)].lang); assert.ok(e.len >= voice - 10, `cut ${e.len}`); if (i % 10) { const g = e.t - n[i - 1].t; assert.ok(g > 1900 && g < 2300, `beat ${g}`); } }
+  assert.notEqual(n[0].lang, n[10].lang); for (const [i, e] of w.entries()) if (i) assert.ok(e.t >= w[i - 1].t + w[i - 1].len - 1, 'overlap'); return w.filter((e) => !n.includes(e)).map((e) => e.id).sort();
+};
+check('train: thirty numbers on the beat, then the shapes', async () => {
+  const phases = ['enter', 'count', 'tunnel', 'again', 'winding', 'shapes']; const { ctx, p } = await scene('train');
+  for (const [i, n] of phases.entries()) { await reach(p, phases, i, 60000); await p.waitForTimeout(n === 'enter' ? 3000 : 2600); await p.screenshot({ path: `/tmp/shots/train-${i}-${n}.png` }); }
+  await p.waitForFunction(() => window.ended, null, { timeout: 60000 }); assert.deepEqual(rideOk(await p.evaluate(() => ({ log, errs })), 700), ['circle', 'square', 'triangle']); await ctx.close();
+});
+check('train: a long voice is never cut, even with wild tapping', async () => {
+  const { ctx, p } = await scene('train', { w: 915, h: 412, voice: 1500, settings: { on: ['red', 'blue', 'circle'] } }); await mash(p); const phases = ['enter', 'count', 'tunnel', 'again', 'winding', 'shapes'];
+  for (const [i, n] of phases.entries()) { await reach(p, phases, i, 60000); await p.waitForTimeout(2600); await p.screenshot({ path: `/tmp/shots/train-${i}-${n}-wide.png` }); }
+  await p.waitForFunction(() => window.ended, null, { timeout: 60000 }); assert.deepEqual(rideOk(await p.evaluate(() => ({ log, errs })), 1500), ['circle']); await ctx.close();
+});
+check('train: a tap opens the next block early without saying it', async () => {
+  const { ctx, p } = await scene('train', { w: 915, h: 412 }); await phase(p, 'count'); await p.waitForTimeout(500);
+  const r = await p.evaluate(async () => { const said = log.length, b = st.scene.getObjectByName('load 2'), q = st.project(b.getWorldPosition(new T.Vector3()).toArray()), t = performance.now(); document.getElementById('app').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: q.x, clientY: q.y })); while (!b.userData.open && performance.now() - t < 1000) await new Promise((r) => setTimeout(r, 5)); const ms = performance.now() - t; await new Promise((r) => setTimeout(r, 300)); return { ms, more: log.slice(said).filter((e) => e.on && e.id !== 'n1' && e.id !== 'n2').length, x: q.x }; });
+  assert.ok(r.ms < 100, JSON.stringify(r)); assert.equal(r.more, 0); await ctx.close();
+});
 //--- end of scenes
 
 await runAll(3);
