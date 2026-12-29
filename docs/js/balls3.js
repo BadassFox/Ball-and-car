@@ -3,7 +3,7 @@ import { InstancedMesh, SphereGeometry, MeshStandardMaterial, DynamicDrawUsage, 
 import { word } from './words.js';
 import { LEVELS } from './quality.js';
 
-export const BASE_BALLS = 400;
+export const BASE_BALLS = 600;
 export const ballBudget = (stage) => Math.round(BASE_BALLS * LEVELS[stage.level].balls);
 const G = 19.6, H = 1 / 120, FAR = 1e6;
 

@@ -55,6 +55,17 @@ export function play(name, n) {
   if (now - (last[name] || 0) < 60) return;
   last[name] = now; fire(name, ctx, fx, ctx.currentTime + 0.005, n);
 }
+// A machine warming up: a held tone that climbs as amount goes from 0 to 1.
+let hummer = null;
+export function hum(on, amount = 0) {
+  if (!on || !ctx || ctx.state !== 'running') { if (hummer) { const h = hummer; hummer = null; h.g.gain.setTargetAtTime(0, ctx.currentTime, 0.05); setTimeout(() => h.all.forEach((o) => o.stop()), 400); } return; }
+  if (!hummer) {
+    const g = ctx.createGain(), all = [['triangle', 1, 0.5], ['sine', 2, 0.3], ['sawtooth', 1.005, 0.06]].map(([type, k, v]) => { const o = ctx.createOscillator(), a = ctx.createGain(); o.type = type; o.k = k; a.gain.value = v; o.connect(a).connect(g); o.start(); return o; });
+    g.gain.value = 0; g.connect(fx); hummer = { g, all };
+  }
+  hummer.g.gain.setTargetAtTime(0.1 + amount * 0.18, ctx.currentTime, 0.1);
+  for (const o of hummer.all) o.frequency.setTargetAtTime((180 + amount * 200) * o.k, ctx.currentTime, 0.15);
+}
 let joke = 0;
 export const playFunny = () => play(FUNNY[joke++ % FUNNY.length]);
 
@@ -69,7 +80,7 @@ export function startMusic(name) {
     while (next < ctx.currentTime + 0.3) { if (MUSIC[settings().music]) playStep(ctx, band, song, step, next, layers); step++; next += SIXTEENTH; }
   }, 80);
 }
-export function stopMusic() { clearInterval(timer); timer = null; song = null; bed = hushed = false; levels(); }
+export function stopMusic() { clearInterval(timer); timer = null; song = null; bed = hushed = false; if (ctx) hum(false); levels(); }
 export function setMusic(howMany, loud = 1) { layers = howMany; mood = loud; levels(); }
 
 export function voiceFor(lang) {

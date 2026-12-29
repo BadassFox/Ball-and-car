@@ -19,6 +19,16 @@ export const SONGS = {
   train: { lead: 'whistle', beat: 'train', order: 'AABA', parts: {
     A: s('G G C D', 'G5 . D5 . B4 . D5 .', 'G5 A5 G5 . D5 . . .', 'E5 . G5 . E5 C5 . .', 'D5 . E5 . F#5 . . .'),
     B: s('Em C G D', 'B4 . E5 . G5 . E5 .', 'C5 . E5 . G5 . . .', 'B4 D5 G5 . D5 . B4 .', 'A4 . D5 . F#5 . A5 .') } },
+  tower: { lead: 'marimba', beat: 'light', order: 'AABA', parts: {
+    A: s('C Am F G', 'C5 . E5 . G5 . E5 .', 'A4 . C5 . E5 . . .', 'F5 . E5 . D5 . C5 .', 'D5 . G4 . B4 . . .'),
+    B: s('F C Dm G', 'A4 . C5 . F5 . C5 .', 'G5 . E5 . C5 . . .', 'F5 . D5 . A4 . D5 .', 'B4 . D5 . G5 . . .') } },
+  bowling: { lead: 'toy', beat: 'bounce', order: 'ABAB', parts: {
+    A: s('D G A D', 'D5 . F#5 . A5 . . F#5', 'G5 . D5 . B4 . . .', 'C#5 . E5 . A5 . . E5', 'F#5 . D5 . D5 . . .'),
+    B: s('Bm G Em A', 'B4 . D5 . F#5 . D5 .', 'B4 . G4 . D5 . . .', 'E5 . G5 . B5 . G5 .', 'A5 . E5 . C#5 . . .') } },
+  houses: { lead: 'marimba', beat: 'strut', order: 'ABAC', parts: {
+    A: s('G C D G', 'G4 . B4 . D5 . . B4', 'E5 . C5 . G4 . . .', 'F#5 . D5 . A4 . . D5', 'G5 . . . D5 . . .'),
+    B: s('Em C G D', 'E5 . B4 . G5 . . .', 'E5 . C5 . E5 . . .', 'D5 . B4 . G4 . B4 .', 'A4 . D5 . F#5 . . .'),
+    C: s('C G Am D', 'C5 . E5 . G5 . E5 .', 'D5 . B4 . D5 . . .', 'C5 . A4 . E5 . C5 .', 'D5 . F#5 . A5 . . .') } },
   pop: { lead: 'marimba', beat: 'light', order: 'AB', parts: {
     A: s('D G D A', 'F#5 . . A5 . . F#5 .', 'E5 . D5 . B4 . . .', 'A4 . D5 . F#5 . E5 .', 'E5 . . C#5 A4 . . .'),
     B: s('Bm G D A', 'D5 . F#5 . B5 . . .', 'B4 . D5 . G5 . . .', 'F#5 E5 D5 . A4 . D5 .', 'C#5 . E5 . A5 . . .') } },
