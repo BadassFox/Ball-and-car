@@ -140,6 +140,14 @@ check('machine: the tube is full at once and taps hurry it', async () => {
   await phase(p, 'load'); for (let i = 0; i < 20; i++) { await tap(p, 200, 500); await p.waitForTimeout(50); } await phase(p, 'flood');
   const d = await p.evaluate(() => ph.find((x) => x.n === 'flood').t - ph.find((x) => x.n === 'load').t); assert.ok(d < 7000, `${d}`); await ctx.close();
 });
+contract('tower', { phases: ['enter', 'hit', 'roll', 'line', 'word', 'turn', 'gone'], late: 26, says: 1, timeout: 90000 });
+check('tower: a tap swings the mallet at once and six balls line up', async () => {
+  const { ctx, p } = await scene('tower', { settings: { on: ['red', 'blue'] } }); await phase(p, 'hit'); await p.waitForTimeout(700);
+  const d = await p.evaluate(async () => { const a = +document.getElementById('app').dataset.swings || 0, t = performance.now(); while ((+document.getElementById('app').dataset.swings || 0) === a) { document.getElementById('app').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 200, clientY: 300 })); await new Promise((r) => setTimeout(r, 10)); if (performance.now() - t > 3000) break; } return performance.now() - t; });
+  assert.ok(d < 100, `${d}`); await mash(p); await phase(p, 'word');
+  const row = await p.evaluate(() => { const b = []; st.scene.traverse((o) => { if (o.name === 'rolled') b.push([o.position.x, o.position.z]); }); return b; });
+  assert.equal(row.length, 6); assert.ok(row.every((b) => Math.abs(b[1] - row[0][1]) < 0.02)); assert.equal(new Set(row.map((b) => b[0].toFixed(1))).size, 6); await ctx.close();
+});
 //--- end of scenes
 
 await runAll(3);
