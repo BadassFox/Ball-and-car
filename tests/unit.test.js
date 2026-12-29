@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WORDS, NUMBERS, round, langsFor } from '../docs/js/words.js';
+import { WORDS, NUMBERS, COLORS, round, langsFor } from '../docs/js/words.js';
+import { migrate } from '../docs/js/store.js';
+import { emptyTurns, planVisit, planRide, oneTurn } from '../docs/js/turns.js';
 import { trimRange, gainFor, levelOf, framesOf, balance, verdict, softCurve, SPEECH } from '../docs/js/audio-math.js';
 import { encodeBackup, decodeBackup } from '../docs/js/backup.js';
 import { Pit } from '../docs/js/balls.js';
@@ -10,7 +12,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 
 
 test('every word has both languages and its own id; numbers count to ten', () => {
-  assert.equal(new Set(WORDS.map((w) => w.id)).size, 20);
+  assert.equal(new Set(WORDS.map((w) => w.id)).size, 26);
   assert.deepEqual(NUMBERS.map((w) => w.n), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   // recordings already on devices are stored under these ids
   for (const id of ['red', 'blue', 'yellow', 'green', 'circle', 'square', 'triangle', 'ball', 'car', 'yay']) assert.ok(WORDS.some((w) => w.id === id), id);
@@ -80,4 +82,40 @@ test('every song is whole: four bars a part, all notes and chords playable, 120 
     for (const n of p.tune) if (n !== '.') assert.ok(freq(n) > 200 && freq(n) < 1800, n);
   }
   assert.ok(Math.abs(freq('A4') - 440) < 1e-9 && Math.abs(freq('Bb4') - 466.16) < 0.01);
+});
+
+test('ten colors, in both languages', () => {
+  assert.deepEqual(COLORS.map((c) => `${c.id} ${c.ko}`), ['red 빨간색', 'blue 파란색', 'yellow 노란색', 'green 초록색', 'orange 주황색', 'purple 보라색', 'pink 분홍색', 'brown 갈색', 'black 검은색', 'white 하얀색']);
+});
+test('old settings gain the new colors but keep what was switched off', () => {
+  const m = migrate({ lang: 'ko', on: ['red', 'blue', 'circle'] });
+  for (const id of ['red', 'blue', 'circle', 'orange', 'white']) assert.ok(m.on.includes(id));
+  for (const id of ['yellow', 'green', 'square']) assert.ok(!m.on.includes(id));
+  assert.deepEqual(migrate({ ...m, on: ['red', 'blue'] }).on, ['red', 'blue']); // runs once only
+});
+test('a visit has 5 colors, the next has the other 5', () => {
+  const on = COLORS.map((c) => c.id), a = planVisit(emptyTurns(), 'machine', on, ['en', 'ko'], 1), b = planVisit(a.state, 'machine', on, ['en', 'ko'], 1);
+  assert.equal(a.list.length, 5);
+  assert.deepEqual([...a.list, ...b.list].map((x) => x.id).sort(), [...on].sort());
+});
+test('said once: languages strictly take turns, also across visits and toys', () => {
+  let s = emptyTurns(); const seq = [], on = COLORS.map((c) => c.id);
+  for (const toy of ['machine', 'tower', 'machine', 'bowling']) { const v = planVisit(s, toy, on, ['en', 'ko'], 1); s = v.state; seq.push(...v.list.map((x) => x.langs[0])); }
+  for (let i = 1; i < seq.length; i++) assert.notEqual(seq[i], seq[i - 1]);
+});
+test('said twice: English then Korean, swapped next visit', () => {
+  const on = COLORS.map((c) => c.id), a = planVisit(emptyTurns(), 'garage', on, ['en', 'ko'], 2), b = planVisit(a.state, 'garage', on, ['en', 'ko'], 2);
+  assert.ok(a.list.every((x) => x.langs.join() === 'en,ko')); assert.ok(b.list.every((x) => x.langs.join() === 'ko,en'));
+});
+test('one language, or few colors, still works', () => {
+  assert.ok(planVisit(emptyTurns(), 'garage', ['red', 'blue'], ['ko'], 2).list.every((x) => x.langs.join() === 'ko,ko'));
+  let s = emptyTurns(), prev; for (let i = 0; i < 6; i++) { const v = planVisit(s, 'tower', ['red', 'blue'], ['en', 'ko'], 1); s = v.state; assert.equal(v.list.length, 2); assert.notEqual(v.list[0].id, prev); prev = v.list[1].id; }
+});
+test('train ride swaps languages next time', () => {
+  const a = planRide(emptyTurns(), ['en', 'ko'], ['circle', 'square']), b = planRide(a.state, ['en', 'ko'], ['circle']);
+  assert.deepEqual([a.first, a.second, a.winding], ['en', 'ko', 'en']); assert.deepEqual([b.first, b.second, b.winding], ['ko', 'en', 'ko']);
+});
+test('a single word takes turns with everything else', () => {
+  const a = oneTurn(emptyTurns(), ['en', 'ko'], 'yay'), b = oneTurn(a.state, ['en', 'ko'], 'ball');
+  assert.deepEqual([a.lang, b.lang], ['en', 'ko']); assert.equal(oneTurn(b.state, ['ko'], 'car').lang, 'ko');
 });

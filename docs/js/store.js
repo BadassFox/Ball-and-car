@@ -1,16 +1,25 @@
 // Settings and recordings. Both live only on this device; both fall back to memory if storage is refused.
 import { COLORS, SHAPES } from './words.js';
 export const PACE = { calm: 1.35, normal: 1, quick: 0.7 };
-const defaults = { lang: 'both', pace: 'normal', music: 'full', balance: 0, on: [...COLORS, ...SHAPES].map((w) => w.id) };
+const defaults = { lang: 'both', pace: 'normal', music: 'full', picture: 'auto', balance: 0, colors10: true, on: [...COLORS, ...SHAPES].map((w) => w.id) };
+export const ADDED = ['orange', 'purple', 'pink', 'brown', 'black', 'white'];
+// Settings saved before the six new colors: switch those on, and leave anything switched off alone. Happens once.
+export function migrate(saved) {
+  if (saved.colors10 || !Array.isArray(saved.on)) return saved;
+  return { ...saved, colors10: true, on: [...new Set([...saved.on, ...ADDED])] };
+}
 let mem = null;
 export function settings() {
   if (mem) return mem;
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem('settings')) || {}; } catch { /* use defaults */ }
-  mem = { ...defaults, ...saved };
+  const now = migrate(saved);
+  mem = { ...defaults, ...now };
+  if (now !== saved) save({});
   if (!['en', 'ko', 'both'].includes(mem.lang)) mem.lang = 'both';
   if (!PACE[mem.pace]) mem.pace = 'normal';
   if (!['off', 'soft', 'full'].includes(mem.music)) mem.music = 'full';
+  if (!['auto', 'light'].includes(mem.picture)) mem.picture = 'auto';
   if (!Number.isFinite(mem.balance)) mem.balance = 0;
   if (!Array.isArray(mem.on) || COLORS.filter((c) => mem.on.includes(c.id)).length < 2) mem.on = defaults.on;
   return mem;
