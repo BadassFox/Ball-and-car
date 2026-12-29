@@ -8,7 +8,7 @@ import { visit, phaser, until, patter, rand, ease, out, kickAt } from './common.
 
 const GAP = 5.2, IN = -0.6, STOP = 3.3, SIZE = 0.88;
 const wide = (x) => ({ from: [x + 3, 5.4, 16], at: [x, 2.1, 1.6], fit: [9.6, 5.4], tall: { from: [x + 2, 6, 16], at: [x, 2.3, 1.6], fit: [5.2, 6.4] } });
-const close = (x) => ({ from: [x + 3.4, 4, 14], at: [x, 1.7, 3], fit: [7.6, 4.1], tall: { from: [x + 3, 5, 14], at: [x, 1.9, 3], fit: [4.6, 5] } });
+const close = (x) => ({ from: [x + 3.4, 4.4, 14], at: [x, 1.6, 3.2], fit: [6.4, 3.7], tall: { from: [x + 3, 5, 14], at: [x, 1.9, 3], fit: [4.6, 5] } });
 
 export async function run(stage, signal, io) {
   stage.reset();

@@ -11,7 +11,7 @@ const W = 4.3, D = 2.7, H = 3.7, QUEUE = 4.6, GAP = 3.3, OUT = -5.2;
 const LOOK = {
   parade: { from: [7, 4.5, 15], at: [10.8, 1.2, 0], fit: [16.5, 5.4], tall: { from: [4.5, 5, 14], at: [6.8, 1.6, 0], fit: [8.4, 6] } },
   house: { from: [-1.6, 5, 15], at: [0.7, 1.9, 0], fit: [10.5, 5.6], tall: { from: [-1.6, 6, 15], at: [0.1, 2.1, 0], fit: [6.6, 6.2] } },
-  out: { from: [-9, 4.6, 13], at: [-4.6, 1.8, 0.4], fit: [8.4, 5.2], tall: { from: [-9, 5.6, 13], at: [-4.9, 2, 0.4], fit: [5.6, 6] } },
+  out: { from: [-9, 4.6, 13], at: [-4.7, 1.7, 0.4], fit: [7, 4.3], tall: { from: [-9, 5.6, 13], at: [-4.9, 2, 0.4], fit: [5.6, 6] } },
 };
 function makeGarage() {
   const g = new Group(), pane = new MeshStandardMaterial({ color: '#d5ecff', transparent: true, opacity: 0.22, roughness: 0.05, depthWrite: false });

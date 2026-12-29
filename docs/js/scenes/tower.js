@@ -11,8 +11,9 @@ const R = 0.42, TOP = 6.4, HIGH = 5, LOW = 0.5, TURNS = 2.5, STEPS = 32, MANY = 
 const WOOD = ['#e9bf88', '#dba768', '#f4d6aa'];
 const LOOK = {
   top: { from: [0, 15, 9.5], at: [0, 6.2, 0.2], fit: [6, 5.2], tall: { from: [0, 14, 11], at: [0, 5.6, 0.2], fit: [5.4, 5] } },
-  tower: { from: [-1.5, 7.5, 15], at: [0, 3.2, 0.6], fit: [7, 8], tall: { from: [-1.5, 8, 15], at: [0, 3.2, 0.6], fit: [6, 8] } },
-  row: { from: [0, 4.2, 14], at: [0, 1.7, 2.6], fit: [7.4, 4.6], tall: { from: [0, 6, 14], at: [0, 2.2, 2.6], fit: [6.9, 5] } },
+  steps: { from: [-2, 6.6, 14], at: [0, 4.1, 0.4], fit: [5.2, 3.5], tall: { from: [-2, 7.4, 14], at: [0, 3.9, 0.4], fit: [4.5, 5] } }, // in among the balls
+  lower: { from: [-1.5, 5, 14], at: [0, 2, 0.9], fit: [6, 3.9], tall: { from: [-1.5, 6.4, 14], at: [0, 2.5, 0.8], fit: [5.4, 5.4] } },
+  row: { from: [0, 4.2, 14], at: [0, 1.6, 2.8], fit: [6.8, 4], tall: { from: [0, 6, 14], at: [0, 2.2, 2.6], fit: [6.9, 5] } },
 };
 const spin = (u) => Math.PI * (1 + 2 * TURNS * (1 - u)), slot = (i) => (MANY - 1) / 2 * R * 2.06 - i * R * 2.06;
 
@@ -77,7 +78,7 @@ export async function run(stage, signal, io) {
     go('hit'); swing(); let since = 0; const each = until.scale(1100);
     while (knocked < MANY || swinging) { since += await beat(signal); if (since >= each) { since = 0; if (!swinging) swing(); } }
     await until(700, signal);
-    go('roll'); stage.glide(LOOK.tower, until.scale(1600), signal).catch(() => {});
+    go('roll'); stage.glide(LOOK.steps, until.scale(1600), signal).then(() => stage.glide(LOOK.lower, until.scale(4600), signal)).catch(() => {});
     for (let i = 0; i < 6; i++) { release(i, until.scale(6200), until.scale(1500)); if (i < 5) await until(1250, signal); if (i === 4) { go('line'); stage.glide(LOOK.row, until.scale(3500), signal).catch(() => {}); } }
     const last = rolled.at(-1); while (!last.userData.home) await beat(signal);
     await until(2300, signal);
