@@ -8,6 +8,7 @@ import { encodeBackup, decodeBackup } from '../docs/js/backup.js';
 import { Pit } from '../docs/js/balls.js';
 import { SONGS, SIXTEENTH, freq } from '../docs/js/music.js';
 import { governor, LEVELS } from '../docs/js/quality.js';
+import { Balls3 } from '../docs/js/balls3.js';
 import { makeSum } from '../docs/js/gate.js';
 import { readdirSync, readFileSync } from 'node:fs';
 
@@ -126,4 +127,22 @@ test('picture steps down only when it keeps struggling, and never back up', () =
   assert.deepEqual(steps, []);
   for (let i = 0; i < 2000; i++) g.frame(40);
   assert.deepEqual(steps, [1, 2, 3]); assert.equal(LEVELS.length, 4);
+});
+const pile = (n) => { const b = new Balls3(800); b.walls = { minX: -2, maxX: 2, minZ: -2, maxZ: 2, floor: 0 }; for (let i = 0; i < n; i++) b.add(((i * 7) % 13) / 4 - 1.5, 1 + i * 0.04, ((i * 5) % 11) / 4 - 1.3, 0.16, 'red'); return b; };
+test('3D balls settle inside the walls without sinking into each other, quickly', () => {
+  const b = pile(400); for (let i = 0; i < 16 * 60; i++) b.step(1 / 60);
+  const p = b.pos; let deep = 0, fast = 0;
+  const before = Float32Array.from(p); b.step(1 / 60); for (let i = 0; i < 1200; i++) fast = Math.max(fast, Math.abs(p[i] - before[i]) * 60);
+  for (let i = 0; i < 400; i++) {
+    const [x, y, z] = [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]];
+    assert.ok(Math.abs(x) <= 1.85 && Math.abs(z) <= 1.85 && y >= 0.15, `${x} ${y} ${z}`);
+    for (let j = 0; j < i; j++) if (Math.hypot(x - p[j * 3], y - p[j * 3 + 1], z - p[j * 3 + 2]) < 0.32 - 0.16 * 0.18) deep++;
+  }
+  assert.equal(deep, 0); assert.ok(fast < 0.05, `still moving ${fast}`);
+  const t0 = performance.now(); for (let i = 0; i < 60; i++) { if (i % 10 === 0) b.kick(0, 0, 0, 3, 2); b.step(1 / 60); } assert.ok((performance.now() - t0) / 60 < 4, `${(performance.now() - t0) / 60} ms`);
+});
+test('3D balls: a kick pushes them away, blocks keep them out, one can be taken away', () => {
+  const b = new Balls3(10); b.add(1, 0.2, 0, 0.2, 'red'); b.add(5, 0.2, 0, 0.2, 'blue'); assert.equal(b.kick(0, 0.2, 0, 2, 4), 1); b.step(1 / 60); assert.ok(b.pos[0] > 1.02);
+  const c = new Balls3(10); c.blocks = [{ x: 0, y: 0.5, z: 0, w: 2, h: 1, d: 2 }]; c.add(0.1, 3, 0, 0.2, 'red'); for (let i = 0; i < 200; i++) c.step(1 / 60); assert.ok(c.pos[1] > 1.15);
+  b.remove(0); assert.equal(b.count, 1); assert.ok(b.pos[0] > 4.9); assert.equal(b.color[0], 'blue');
 });
