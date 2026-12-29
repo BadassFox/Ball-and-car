@@ -19,9 +19,9 @@ const stub = (ms) => `(() => { window.log = []; window.errs = [];
   addEventListener('DOMContentLoaded', () => { const a = document.getElementById('app'); new MutationObserver(() => { const n = a.dataset.phase; if (n && ph.at(-1)?.n !== n || n === 'word') if (!(ph.at(-1)?.n === n && performance.now() - ph.at(-1).t < 200)) ph.push({ n, t: performance.now() }); }).observe(a, { attributes: true, attributeFilter: ['data-phase'] }); });
   Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => [{ lang: 'en-US', localService: true }, { lang: 'ko_KR', localService: true }], speak(u) { t = setTimeout(() => u.onend?.(), ${ms}); }, cancel() { clearTimeout(t); } } });
   window.SpeechSynthesisUtterance = class { constructor(x) { this.text = x; } }; })();`;
-async function open({ w = 412, h = 915, voice = 700, settings = {} } = {}) {
+async function open({ w = 412, h = 915, voice = 700, settings = {}, init } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
-  await ctx.addInitScript(stub(voice));
+  await ctx.addInitScript(stub(voice)); if (init) await ctx.addInitScript(init);
   await ctx.addInitScript(`localStorage.getItem('settings') || localStorage.setItem('settings', '${JSON.stringify({ picture: 'light', colors10: true, ...settings })}')`);
   const p = await ctx.newPage(); await p.goto(URL_); await p.waitForSelector('body[data-ready]');
   return { ctx, p };
@@ -191,6 +191,43 @@ check('train: a tap opens the next block early without saying it', async () => {
   assert.ok(r.ms < 100, JSON.stringify(r)); assert.equal(r.more, 0); await ctx.close();
 });
 //--- end of scenes
+const ORDER = ['machine', 'tower', 'garage', 'bowling', 'houses', 'train'];
+check('show: home has six pictures, all on screen both ways', async () => {
+  const { ctx, p } = await open();
+  for (const [w, h] of [[412, 915], [915, 412], [1280, 800]]) {
+    await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(400); await p.screenshot({ path: `/tmp/shots/home-${w}.png` });
+    const r = await p.evaluate(() => [...document.querySelectorAll('.pick')].map((e) => { const b = e.firstElementChild.getBoundingClientRect(); return [e.dataset.go, b.left, b.top, b.right, b.bottom]; }));
+    assert.deepEqual(r.map((x) => x[0]), ORDER); for (const [n, l, t, rr, b] of r) assert.ok(l >= 0 && t >= 0 && rr <= w && b <= h && b - t > 60, `${n} at ${w}: ${[l, t, rr, b].map(Math.round)}`);
+    for (let i = 0; i < 6; i++) for (let j = 0; j < i; j++) assert.ok(r[i][1] >= r[j][3] || r[i][3] <= r[j][1] || r[i][2] >= r[j][4] || r[i][4] <= r[j][2], 'overlap');
+  }
+  await ctx.close();
+});
+check('show: scenes follow on, wrap round, and cheer once between', async () => {
+  const { ctx, p } = await open({ voice: 100, settings: { pace: 'quick', on: ['red', 'blue', 'circle'] } }); await p.evaluate(() => { window.seen = []; const a = document.getElementById('app'); new MutationObserver(() => { if (a.dataset.scene && seen.at(-1) !== a.dataset.scene) seen.push(a.dataset.scene); }).observe(a, { attributes: true }); });
+  await p.tap('[data-go=houses]'); await p.waitForFunction(() => window.seen.length >= 3, null, { timeout: 170000 });
+  const r = await p.evaluate(() => ({ seen, yay: log.filter((e) => e.on && e.id === 'yay').length, errs })); assert.deepEqual(r.seen.slice(0, 3), ['houses', 'train', 'machine']); assert.equal(r.yay, 2); assert.deepEqual(r.errs, []); await ctx.close();
+});
+check('show: no 3D on the device falls back to three flat games', async () => {
+  await Promise.all(['machine', 'garage', 'train'].map(async (g) => {
+    const { ctx, p } = await open({ init: "const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return k === 'webgl2' ? null : g.call(this, k, ...a); };" });
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.pick')].map((e) => e.dataset.go)), ['machine', 'garage', 'train']); if (g === 'machine') await p.screenshot({ path: '/tmp/shots/home-flat.png' });
+    await p.tap(`[data-go=${g}]`); await phase(p, g === 'train' ? 'count' : 'turn', 40000); await p.waitForTimeout(500); await p.screenshot({ path: `/tmp/shots/flat-${g}.png` }); assert.equal(await p.locator('canvas.stage').count(), 0); assert.deepEqual(await p.evaluate('errs'), []); await ctx.close();
+  }));
+});
+check('show: Light picture starts at the lightest level', async () => {
+  const { ctx, p } = await open(); await p.tap('[data-go=tower]'); await phase(p, 'enter'); assert.equal(await p.evaluate(async () => (await import('./js/stage.js')).current().level), 3); await ctx.close();
+});
+check('show: a lost picture starts the scene again', async () => {
+  const { ctx, p } = await open(); await p.tap('[data-go=tower]'); await phase(p, 'hit'); await p.evaluate(() => { document.querySelector('canvas.stage').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext(); }); await phase(p, 'enter', 8000); await phase(p, 'hit', 8000);
+  assert.equal(await p.locator('canvas.stage').count(), 1); assert.equal(await p.getAttribute('#app', 'data-scene'), 'tower'); assert.ok(await count(p, 'r > 200 && g > 120 && b < 180') > 3000); assert.deepEqual(await p.evaluate('errs'), []); await ctx.close();
+});
+check('show: coming and going 20 times leaks nothing', async () => {
+  const { ctx, p } = await open(); const r = await p.evaluate(async () => {
+    const S = await import('./js/stage.js'), show = await import('./js/show.js'), app = document.getElementById('app'), nap = (n) => new Promise((r) => setTimeout(r, n)), out = [];
+    for (let i = 0; i < 20; i++) { app.innerHTML = ''; const g = show.start(app, 'tower'); while (app.dataset.phase !== 'enter') await nap(20); await nap(500); out.push(S.current().stats()); g.stop(); delete app.dataset.phase; await nap(30); }
+    return { out, canvases: document.querySelectorAll('canvas').length }; });
+  assert.ok(Math.abs(r.out[19].geometries - r.out[1].geometries) <= 1, JSON.stringify([r.out[1], r.out[19]])); assert.equal(r.out[19].textures, r.out[1].textures); assert.equal(r.canvases, 0); assert.deepEqual(await p.evaluate('errs'), []); await ctx.close();
+});
 
 await runAll(3);
 await browser.close(); server.kill(); console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0);

@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WORDS, NUMBERS, COLORS, round, langsFor } from '../docs/js/words.js';
+import { WORDS, NUMBERS, COLORS, langsFor } from '../docs/js/words.js';
 import { migrate } from '../docs/js/store.js';
 import { emptyTurns, planVisit, planRide, oneTurn } from '../docs/js/turns.js';
 import { trimRange, gainFor, levelOf, framesOf, balance, verdict, softCurve, SPEECH } from '../docs/js/audio-math.js';
 import { encodeBackup, decodeBackup } from '../docs/js/backup.js';
-import { Pit } from '../docs/js/balls.js';
+import { Pit } from '../docs/js/flat/balls.js';
 import { SONGS, SIXTEENTH, freq } from '../docs/js/music.js';
 import { governor, LEVELS } from '../docs/js/quality.js';
 import { Balls3 } from '../docs/js/balls3.js';
 import { makeSum } from '../docs/js/gate.js';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 
 
 test('every word has both languages and its own id; numbers count to ten', () => {
@@ -24,12 +24,6 @@ test('language choice', () => {
   assert.deepEqual(langsFor('both'), ['en', 'ko']);
   assert.deepEqual(langsFor('ko'), ['ko']);
   assert.deepEqual(langsFor('nonsense'), ['en']);
-});
-test('a round has each color that is on, once, and does not repeat the last one first', () => {
-  for (let i = 0; i < 500; i++) {
-    const r = round(['red', 'green', 'blue', 'circle'], 'green').map((c) => c.id);
-    assert.notEqual(r[0], 'green'); assert.deepEqual([...r].sort(), ['blue', 'green', 'red']);
-  }
 });
 test('balls stay on screen, settle, do not sink into each other, and are quick to work out', () => {
   const p = new Pit(); p.box = { l: 0, r: 412, t: -900, b: 850 };
@@ -145,4 +139,7 @@ test('3D balls: a kick pushes them away, blocks keep them out, one can be taken 
   const b = new Balls3(10); b.add(1, 0.2, 0, 0.2, 'red'); b.add(5, 0.2, 0, 0.2, 'blue'); assert.equal(b.kick(0, 0.2, 0, 2, 4), 1); b.step(1 / 60); assert.ok(b.pos[0] > 1.02);
   const c = new Balls3(10); c.blocks = [{ x: 0, y: 0.5, z: 0, w: 2, h: 1, d: 2 }]; c.add(0.1, 3, 0, 0.2, 'red'); for (let i = 0; i < 200; i++) c.step(1 / 60); assert.ok(c.pos[1] > 1.15);
   b.remove(0); assert.equal(b.count, 1); assert.ok(b.pos[0] > 4.9); assert.equal(b.color[0], 'blue');
+});
+test('the whole app is under 3 MB', () => {
+  const size = readdirSync('docs', { recursive: true }).reduce((s, f) => s + (statSync(`docs/${f}`).isFile() ? statSync(`docs/${f}`).size : 0), 0); assert.ok(size < 3e6, `${size}`);
 });

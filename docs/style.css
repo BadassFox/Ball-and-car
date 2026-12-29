@@ -6,7 +6,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 svg { display: block; overflow: visible; }
 
 /* the world */
-.scenery, .menu, .pond { position: absolute; inset: 0; }
+.scenery, .menu { position: absolute; inset: 0; }
 .scenery { background: linear-gradient(#7fd3ff, #d6f3ff 62%); pointer-events: none; }
 .scenery i { position: absolute; display: block; }
 .sun { width: 24cqmin; height: 24cqmin; border-radius: 50%; background: #fff3b0; left: 6cqw; top: 5cqh; box-shadow: 0 0 0 4cqmin #fff3b055; }
@@ -40,6 +40,7 @@ svg { display: block; overflow: visible; }
 .bigword { position: absolute; z-index: 3; left: 0; right: 0; top: 13cqh; text-align: center; pointer-events: none; }
 .bigword b { display: inline-block; font: 900 min(27cqh, calc(125cqw / var(--n)))/1.1 "Arial Rounded MT Bold", system-ui, "Noto Sans KR", sans-serif; color: var(--c); white-space: nowrap;
   text-shadow: 0 .02em 0 color-mix(in srgb, var(--c), #000 35%), 0 .04em 0 color-mix(in srgb, var(--c), #000 35%), 0 .06em 0 color-mix(in srgb, var(--c), #000 40%), 0 .1em .12em #0004; animation: zoom .6s cubic-bezier(.2, 1.5, .4, 1) both; }
+.bigword b.white { -webkit-text-stroke: .05em #3c4a63; paint-order: stroke fill; }
 @keyframes zoom { from { transform: scale(.05); opacity: 0; } }
 [data-phase=turn] .bigword b { animation: listen 1.4s ease-in-out infinite; }
 @keyframes listen { 25% { transform: rotate(-3deg) scale(1.04); } 75% { transform: rotate(3deg) scale(1.04); } }
@@ -58,15 +59,15 @@ svg { display: block; overflow: visible; }
 .load .shape { width: 66%; margin-bottom: 4%; }
 .open .block { display: none; } .open span { transform: scale(.82); } .open.now span { transform: scale(1.12); }
 
-/* four big things to pick from */
-.menu { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+/* big things to pick from */
+.menu { --s: min(38cqw, 24cqh); display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; padding: 7cqh 0 3cqh; }
+@container (min-aspect-ratio: 1/1) { .menu { --s: min(25cqw, 36cqh); grid-template-columns: 1fr 1fr 1fr; padding: 4cqh 60px 2cqh; } }
 .pick { position: relative; display: flex; align-items: center; justify-content: center; }
 .pick * { pointer-events: none; }
-.pick::before { content: ''; position: absolute; width: min(43cqw, 45cqh); aspect-ratio: 1; border-radius: 50%; background: #ffffffa8; }
-.pick > svg { position: relative; width: min(36cqw, 38cqh); animation: beckon 1.6s ease-in-out infinite alternate; } .pick > .ball { width: min(28cqw, 30cqh); }
+.pick::before { content: ''; position: absolute; width: calc(var(--s) * 1.12); aspect-ratio: 1; border-radius: 50%; background: #ffffffa8; }
+.pick > svg { position: relative; width: var(--s); animation: beckon 1.6s ease-in-out infinite alternate; }
 .pick:nth-child(even) > svg { animation-delay: -.8s; }
 @keyframes beckon { from { translate: 0 1.4cqh; } to { translate: 0 -1.4cqh; } }
-.floater { position: absolute; left: 0; top: 0; will-change: transform; pointer-events: none; }
 .hint { position: absolute; right: 74px; top: calc(14px + env(safe-area-inset-top)); margin: 0; padding: 4px 12px; border-radius: 20px; background: #ffffffd9; font-size: 14px; pointer-events: none; }
 
 #sparks { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
@@ -90,7 +91,7 @@ svg { display: block; overflow: visible; }
 .seg, .row { display: flex; flex-wrap: wrap; gap: 8px; } .seg button { flex: 1; } .row.small { margin-top: 6px; font-size: 15px; }
 .card { display: flex; align-items: center; gap: 18px; padding: 14px; margin-bottom: 12px; border-radius: 16px; background: #fff; }
 .card svg, .card .yay { width: 84px; flex: none; font-size: 60px; line-height: 84px; text-align: center; } .card strong { display: block; font-size: 32px; line-height: 1.2; }
-.count { font-weight: 600; } .msg { min-height: 26px; margin-top: 10px !important; }
+.count { font-weight: 600; } #r-new { margin-bottom: 12px; } .new { font-size: 14px; font-style: normal; vertical-align: middle; padding: 3px 9px; border-radius: 20px; background: #1456b8; color: #fff; } .msg { min-height: 26px; margin-top: 10px !important; }
 .btn { display: inline-flex; align-items: center; position: relative; overflow: hidden; } .btn input { position: absolute; inset: 0; opacity: 0; font-size: 60px; }
 #words { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 8px; } #words button { display: flex; align-items: center; gap: 10px; padding: 8px 10px; text-align: left; line-height: 1.3; font-size: 15px; } #words svg { width: 42px; flex: none; }
 #words button[aria-pressed=false] { background: #eceff3; } #words button[aria-pressed=false] svg { opacity: .3; } #words button[aria-pressed=false] span { text-decoration: line-through; }

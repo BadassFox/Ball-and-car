@@ -1,12 +1,10 @@
 // Ball machine: it fires balls up into a tube, the tube bursts, balls flood the floor, and then the color is named.
-import { round } from './words.js';
-import { settings } from './store.js';
-import { wait } from './clock.js';
-import { play, playFunny, say, startMusic, setMusic, activeLangs } from './sound.js';
-import { machine } from './art.js';
+import { wait } from '../clock.js';
+import { play, playFunny, say, startMusic, setMusic, activeLangs } from '../sound.js';
+import { machine } from '../art.js';
 import { runPit, drawBall } from './balls.js';
-import { bigWord, pace } from './bigword.js';
-import { burst } from './fx.js';
+import { bigWord, pace, visit } from './bigword.js';
+import { burst } from '../fx.js';
 
 export const SHOTS = 16;
 export async function run(root, signal, io) {
@@ -54,7 +52,7 @@ export async function run(root, signal, io) {
 
   startMusic('machine');
   let first = true;
-  for (color of round(settings().on, io.last)) {
+  for (color of visit('machine')) {
     root.dataset.word = color.id;
     set('enter'); cart.className = 'cart in'; play('motor'); setMusic(2, 0.8);
     if (first) { first = false; for (const l of activeLangs()) await say('ball', l, signal); }
@@ -82,8 +80,7 @@ export async function run(root, signal, io) {
     }
     await wait(pace(1000), signal);
     await bigWord(root, color.id, signal, set);
-    set('clear'); pit.floor = false; cart.className = 'cart out'; play('slideDown'); play('motor');
-    io.last = color.id; shots = 0;
+    set('clear'); pit.floor = false; cart.className = 'cart out'; play('slideDown'); play('motor'); shots = 0;
     await wait(850, signal);
     pit.items.length = 0;
   }

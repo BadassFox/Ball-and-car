@@ -28,7 +28,7 @@ function straight() {
   const w = new Group(); for (const x of [-0.7, 0.7]) for (const z of [-0.7, 0.7]) put(w, new CylinderGeometry(0.09, 0.12, 3, 8), mat('#a8743f'), x, 1.5, z); put(w, new CylinderGeometry(1.15, 1.15, 1.5, 24), mat('#ef2d3c'), 0, 3.6, 0); for (const y of [3.1, 4.1]) put(w, new TorusGeometry(1.17, 0.06, 8, 28), mat('#ffffff'), 0, y, 0, Math.PI / 2); put(w, new ConeGeometry(1.4, 0.9, 24), mat('#1f7cf2'), 0, 4.8, 0); w.position.set(-19, 0, -3.3); g.add(bake(w));
   for (let i = 0; i < 9; i++) { const c = new Group(); for (const [x, y, r] of [[0, 0, 1], [1, -0.1, 0.75], [-1, -0.15, 0.7], [0.4, 0.5, 0.7]]) put(c, new SphereGeometry(r, 12, 8), CLOUD, x, y, 0); c.position.set(-40 + i * 14, 9 + (i % 3) * 1.6, -22); c.children.forEach((m) => { m.castShadow = false; }); g.add(bake(c)); }
   const t = new Group(); // the tunnel: a hill with a dark mouth and a stone arch
-  for (const [x, z, a, h] of [[-9, -7, 9, 8], [-9, 7.5, 8, 6.5]]) hill(t, TUNNEL + x, z, a, h, '#6fbb52'); put(t, new CylinderGeometry(2.45, 3.6, 9, 28), mat('#6fbb52', { roughness: 1 }), TUNNEL - 4.6, 1.7, 0, 0, 0, -Math.PI / 2); hill(t, TUNNEL - 8.5, 0, 8, 8.6, '#7cc65b');
+  for (const [x, z, a, h] of [[-9, -7, 9, 8], [-9, 7.5, 8, 6.5]]) hill(t, TUNNEL + x, z, a, h, '#6fbb52'); put(t, new CylinderGeometry(2.45, 3.6, 9, 28), mat('#6fbb52', { roughness: 1 }), TUNNEL - 4.95, 1.7, 0, 0, 0, -Math.PI / 2); hill(t, TUNNEL - 8.5, 0, 8, 8.6, '#7cc65b');
   for (let i = 0; i <= 10; i++) { const a = (i / 10) * Math.PI; put(t, new RoundedBoxGeometry(0.9, 0.75, 0.72, 1, 0.1), mat(i % 2 ? '#c9b8a4' : '#b5a28c'), TUNNEL, 1.9 + Math.sin(a) * 1.95, Math.cos(a) * 1.95, a); } for (const z of [1.95, -1.95]) for (const y of [0.4, 1.15]) put(t, new RoundedBoxGeometry(0.9, 0.74, 0.7, 1, 0.1), mat(y < 1 ? '#c9b8a4' : '#b5a28c'), TUNNEL, y, z);
   bake(t); const dark = new Mesh(new CylinderGeometry(1.75, 1.75, 0.05, 28), new MeshBasicMaterial({ color: '#1b2230' })); dark.rotation.z = Math.PI / 2; dark.position.set(TUNNEL - 0.25, 1.9, 0); t.add(dark); const low = new Mesh(new BoxGeometry(0.05, 1.9, 3.5), dark.material); low.position.set(TUNNEL - 0.25, 0.95, 0); t.add(low); g.add(t); g.userData.tunnel = t;
   return g;
@@ -89,8 +89,8 @@ export async function run(stage, signal, io) {
   async function numbers(lang, on) { for (let i = 0; i < 10; i++) { const id = `n${i + 1}`; stage.root.dataset.word = id; const after = on(i); await Promise.all([say(id, lang, signal), wait(until.scale(BEAT), signal)]); after?.(); } }
 
   startMusic('train'); setBed(false); go('enter'); play('toot'); play('bell');
-  train.position.x = -34; focus = 0; aim = null; stage.cut(side(-17)); speed = 0;
-  const run = until.scale(4800), goal = -16; stage.tween(run, (k) => { const x = -34 + (goal + 34) * k, d = x - train.position.x; train.position.x = x; cars.forEach((c) => c.roll(d)); }, () => { speed = SPEED; focus = -17 - train.position.x; aim = -1.2; });
+  train.position.x = -25; focus = 0; aim = null; stage.cut(side(-17)); speed = 0;
+  const run = until.scale(4800), goal = -16; stage.tween(run, (k) => { const x = -25 + (goal + 25) * k, d = x - train.position.x; train.position.x = x; cars.forEach((c) => c.roll(d)); }, () => { speed = SPEED; focus = -17 - train.position.x; aim = -1.2; });
   await until(5900, signal);
   go('count'); await numbers(plan.first, (i) => { aim = -FIRST - i * STEP + 0.35; open(loads[i], i); });
   go('tunnel'); play('whoosh'); aim = null; train.position.x = TUNNEL - 2.4; speed = 3.4; stage.cut(mouth); play('toot'); await until(4000, signal);

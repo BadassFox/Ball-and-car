@@ -1,6 +1,6 @@
 // A pit of rolling balls: simple physics on a canvas. No screen code in Pit, so it can be tested alone.
-import { word } from './words.js';
-import { held } from './clock.js';
+import { word } from '../words.js';
+import { held } from '../clock.js';
 
 export class Pit {
   constructor() { this.items = []; this.box = { l: 0, r: 100, t: -1e4, b: 100 }; this.g = 2400; this.floor = true; this.hits = 0; }

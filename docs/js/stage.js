@@ -3,7 +3,6 @@ import * as T from '../vendor/three.js';
 import { LEVELS, governor } from './quality.js';
 import { held, onHold, Stopped } from './clock.js';
 
-export function can3D() { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } }
 
 const FOV = 34, V = (a) => new T.Vector3(...a);
 let gl = null, live = null;

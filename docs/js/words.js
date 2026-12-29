@@ -31,9 +31,3 @@ export const NUMBERS = WORDS.filter((w) => w.kind === 'number');
 export const langsFor = (choice) => (choice === 'both' ? ['en', 'ko'] : [choice === 'ko' ? 'ko' : 'en']);
 
 export const shuffle = (list, rand = Math.random) => list.map((v) => [rand(), v]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
-// The colors for one round, never starting with the color just seen.
-export function round(on, last, rand = Math.random) {
-  const list = shuffle(COLORS.filter((c) => on.includes(c.id)), rand);
-  if (list.length > 1 && list[0].id === last) list.push(list.shift());
-  return list;
-}

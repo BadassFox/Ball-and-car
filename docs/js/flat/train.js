@@ -1,14 +1,14 @@
 // Number train: wagons roll by to a beat; each block pops into a number (or a shape) as it is named.
-import { NUMBERS, SHAPES, COLORS, shuffle } from './words.js';
-import { settings } from './store.js';
-import { wait } from './clock.js';
-import { play, playFunny, say, activeLangs, startMusic } from './sound.js';
-import { engine, wagon, shape, scenery } from './art.js';
+import { NUMBERS, SHAPES, shuffle } from '../words.js';
+import { settings } from '../store.js';
+import { wait } from '../clock.js';
+import { play, playFunny, say, activeLangs, startMusic } from '../sound.js';
+import { engine, wagon, shape, scenery } from '../art.js';
 import { pace } from './bigword.js';
-import { burst } from './fx.js';
+import { burst } from '../fx.js';
 
 export const BEAT = 2000;
-const PAINT = [...COLORS.map((c) => c.hex), '#8b4fe0', '#ff7a1a', '#e83e9c'];
+const PAINT = ['#ef2d3c', '#1f7cf2', '#ffd21f', '#1fae4b', '#8b4fe0', '#ff7a1a', '#e83e9c'];
 export async function run(root, signal, io) {
   root.innerHTML = `${scenery()}<div class="rails"></div><div class="train"></div>`;
   const train = root.querySelector('.train'), langs = activeLangs();

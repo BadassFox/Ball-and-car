@@ -1,12 +1,10 @@
 // Color garage: a gray car drives in, a glass box fills with balls, the box lifts and the car has turned that color.
-import { round } from './words.js';
-import { settings } from './store.js';
-import { wait } from './clock.js';
-import { play, playFunny, say, startMusic, setMusic, activeLangs } from './sound.js';
-import { VEHICLES } from './art.js';
+import { wait } from '../clock.js';
+import { play, playFunny, say, startMusic, setMusic, activeLangs } from '../sound.js';
+import { VEHICLES } from '../art.js';
 import { runPit } from './balls.js';
-import { bigWord, pace } from './bigword.js';
-import { burst } from './fx.js';
+import { bigWord, pace, visit } from './bigword.js';
+import { burst } from '../fx.js';
 
 let model = 0;
 export async function run(root, signal, io) {
@@ -37,7 +35,7 @@ export async function run(root, signal, io) {
 
   startMusic('garage');
   let first = true;
-  for (color of round(settings().on, io.last)) {
+  for (color of visit('garage')) {
     const make = VEHICLES[model++ % VEHICLES.length];
     root.dataset.word = color.id;
     ride.innerHTML = make(null); ride.className = 'ride in'; set('enter'); play('motor'); setMusic(2, 0.8);
@@ -59,7 +57,6 @@ export async function run(root, signal, io) {
     await wait(pace(900), signal);
     await bigWord(root, color.id, signal, set);
     set('clear'); ride.className = 'ride front away'; pit.floor = false; play('honk'); play('motor');
-    io.last = color.id;
     await wait(1000, signal);
     pit.items.length = 0;
   }

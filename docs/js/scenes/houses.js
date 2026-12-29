@@ -29,7 +29,8 @@ export async function run(stage, signal, io) {
   };
 
   startMusic('houses'); setBed(true); go('row'); stage.cut(wide(last)); play('bell');
-  await until(700, signal); stage.glide(wide(0), until.scale(5800), signal).catch(() => {}); await until(6300, signal);
+  await until(700, signal); stage.glide(wide(0), until.scale(5800), signal).catch(() => {});
+  let n = 0; await until(6300, signal, (k) => { if (n < row.length && k * 0.92 > ease((n + 0.4) / row.length)) { const h = row[row.length - 1 - n]; play('ding', n * 2); stage.tween(420, (q) => { h.position.y = Math.sin(q * Math.PI) * 0.35; }); n++; } }); // each house says hello as it goes by
   for (const [i, color] of list.entries()) {
     const x = at(i), h = row[i], v = cars[i]; stage.root.dataset.word = color.id; extra = 0;
     if (i) { stage.glide(wide(x), until.scale(1300), signal).catch(() => {}); await until(1500, signal); }

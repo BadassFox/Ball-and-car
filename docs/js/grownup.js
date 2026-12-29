@@ -1,5 +1,5 @@
 import { WORDS, COLORS, SHAPES, LANGS, langsFor } from './words.js';
-import { settings, save, PACE, recordings, recordingsPersist, putRecording, deleteRecording } from './store.js';
+import { settings, save, PACE, ADDED, recordings, recordingsPersist, putRecording, deleteRecording } from './store.js';
 import { recKey, encodeBackup, decodeBackup } from './backup.js';
 import { say, voiceFor, unlock, setMusic, compareVoices } from './sound.js';
 import { ball, shape, car } from './art.js';
@@ -18,6 +18,7 @@ export function openPanel(host, close) {
   <section><h2>Language</h2><div class="seg" id="lang"></div></section>
   <section><h2>Music</h2><p>It always drops down while a word is being said.</p><div class="seg" id="music"></div></section>
   <section><h2>Pace</h2><p>Normal follows the timing of toy-ball color videos. Tapping speeds up the loading.</p><div class="seg" id="pace"></div></section>
+  <section><h2>Picture</h2><p>Automatic draws less if this device struggles. Choose Light if it stutters or gets hot.</p><div class="seg" id="picture"></div></section>
   <section><h2>Your voices</h2><p>Record each word so he hears your family. The device's built-in voice says any word you skip. Recordings never leave this device.</p><div id="rec"></div>
   <h3>Match the two voices</h3><p>All recordings already play at one even loudness, old ones too. This sets them against the built-in voice.</p><button id="match" class="main">Match automatically</button><p class="msg" id="match-msg" role="status"></p>
   <label for="bal">Or set it by ear</label><input id="bal" type="range" min="-15" max="18" step="1"><div class="ends"><span>Recordings quieter</span><span>Recordings louder</span></div><button id="ab">Hear both</button></section>
@@ -55,6 +56,8 @@ export function openPanel(host, close) {
   $('#music').onclick = (e) => { const v = e.target.dataset?.v; if (v) { save({ music: v }); setMusic(4); drawMusic(); } };
   const drawPace = () => { $('#pace').innerHTML = Object.keys(PACE).map((v) => `<button data-v="${v}" aria-pressed="${settings().pace === v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join(''); };
   $('#pace').onclick = (e) => { const v = e.target.dataset?.v; if (v) { save({ pace: v }); drawPace(); } };
+  const drawPicture = () => { $('#picture').innerHTML = [['auto', 'Automatic'], ['light', 'Light']].map(([v, t]) => `<button data-v="${v}" aria-pressed="${settings().picture === v}">${t}</button>`).join(''); };
+  $('#picture').onclick = (e) => { const v = e.target.dataset?.v; if (v) { save({ picture: v }); drawPicture(); } };
   const drawWords = () => { $('#words').innerHTML = [...COLORS, ...SHAPES].map((w) => `<button data-w="${w.id}" aria-pressed="${settings().on.includes(w.id)}">${picture(w)}<span>${w.en}<br>${w.ko}</span></button>`).join(''); };
   $('#words').onclick = (e) => {
     const id = e.target.closest('button')?.dataset.w; if (!id) return;
@@ -65,14 +68,16 @@ export function openPanel(host, close) {
 
   function drawRec() {
     const all = list(), it = all[at], has = recordings.has(it.key), done = all.filter((x) => recordings.has(x.key)).length;
+    const isNew = (x) => ADDED.includes(x.w.id) && !recordings.has(x.key), fresh = all.filter(isNew).length;
     const canRecord = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
-    $('#rec').innerHTML = `<p class="count">${done} of ${all.length} recorded</p>
-    <div class="card">${picture(it.w)}<div><strong>${it.w[it.lang]}</strong><span>${LANGS[it.lang].label}${has ? ', recorded' : ''}</span></div></div>
+    $('#rec').innerHTML = `<p class="count">${done} of ${all.length} recorded</p>${fresh ? `<button id="r-new">Next new word (${fresh} to record)</button>` : ''}
+    <div class="card">${picture(it.w)}<div><strong>${it.w[it.lang]}${isNew(it) ? ' <em class="new">New</em>' : ''}</strong><span>${LANGS[it.lang].label}${has ? ', recorded' : ''}</span></div></div>
     <div class="row"><button id="r-prev">Back</button><button id="r-rec" class="${rec ? 'on' : 'main'}" ${canRecord ? '' : 'disabled'}>${rec ? 'Stop' : has ? 'Record again' : 'Record'}</button><button id="r-play" ${rec ? 'disabled' : ''}>Listen</button><button id="r-next">Next</button></div>
     <p class="msg" role="status">${canRecord ? '' : 'Recording is not available here. '}${recordingsPersist ? '' : 'This browser is not letting the app save recordings. '}</p>
     <div class="row small"><button id="r-del" ${has && !rec ? '' : 'disabled'}>Delete this one</button><button id="r-save" ${recordings.size && !rec ? '' : 'disabled'}>Save all to a file</button><label class="btn">Load a file<input id="r-load" type="file" accept=".json,application/json"></label></div>`;
     $('.msg').append(msg);
     const move = (d) => { stopRec(); msg = ''; at = (at + d + all.length) % all.length; drawRec(); };
+    if (fresh) $('#r-new').onclick = () => { for (let i = 1; i <= all.length; i++) if (isNew(all[(at + i) % all.length])) return move(i); };
     $('#r-prev').onclick = () => move(-1);
     $('#r-next').onclick = () => move(1);
     $('#r-rec').onclick = () => (rec ? stopRec() : startRec(it));
@@ -127,7 +132,7 @@ export function openPanel(host, close) {
     rows.forEach(([, t], i) => { ul.children[i].textContent = t; });
   }
   $('#check').onclick = check;
-  drawLang(); drawMusic(); drawPace(); drawWords(); drawRec(); check();
+  drawLang(); drawMusic(); drawPace(); drawPicture(); drawWords(); drawRec(); check();
   try { navigator.storage?.persist?.().catch(() => {}); } catch { /* optional */ }
   return stopRec;
 }
