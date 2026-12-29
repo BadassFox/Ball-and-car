@@ -89,6 +89,22 @@ check('word: white can be read on white', async () => {
   const n = await count(p, 'r < 153 && g < 153 && b < 153', { x: 20, y: 200, width: 372, height: 500 }); assert.ok(n > 200, `${n}`); await ctx.close();
 });
 
+check('models: all render', async () => {
+  const { ctx, p } = await open({ w: 1400, h: 900 }); await bare(p);
+  const r = await p.evaluate(async () => {
+    const M = await import('./js/models.js'), ids = Object.keys(M.PALETTE), all = [];
+    const put = (n, g, x, z) => { const b = new T.Box3().setFromObject(g); all.push([n, +b.min.y.toFixed(3), +(b.max.y - b.min.y).toFixed(2)]); g.position.x += x; g.position.z += z; st.scene.add(g); };
+    for (let i = 0; i < 5; i++) { put(`gray${i}`, M.vehicle(st, i), i * 3 - 7.5, -3.4); const v = M.vehicle(st, i); v.paint(M.PALETTE[ids[i]], 0); v.rotation.y = -0.5; put(`vehicle${i}`, v, i * 3 - 7.5, -0.6); }
+    ids.forEach((id, i) => { const g = M.pin(st, id); g.rotation.y = -Math.PI / 2 + 0.2; put(`pin ${id}`, g, i * 1.5 - 8, 2.4); });
+    const c = M.cart(st); c.rotation.y = Math.PI; put('cart', c, 7.5, -3.4); put('engine0', M.engine(st, 0), -6, 5.2); put('wagon0', M.wagon(st, 0), -3, 5.2); put('engine1', M.engine(st, 1), 1, 5.2); put('wagon1', M.wagon(st, 1), 4, 5.2); put('tree', M.tree(), 7.4, 0); put('house', M.house('blue'), 8.4, 3.6);
+    st.cut({ from: [0, 9, 14], at: [0, 0.8, 0.6], fit: [20, 10] }); return all;
+  });
+  await p.waitForTimeout(1200); await p.screenshot({ path: '/tmp/shots/models.png' });
+  for (const [n, base, tall] of r) { assert.ok(Math.abs(base) < 0.03, `${n} base ${base}`); assert.ok(tall > 0.5 && tall < 5, `${n} tall ${tall}`); }
+  const tri = await p.evaluate(() => { let n = 0; st.scene.traverse((o) => { if (o.geometry) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); return n; }); console.log('      triangles', Math.round(tri)); assert.ok(tri < 160000, `${tri}`);
+  assert.deepEqual(await p.evaluate('errs'), []); await ctx.close();
+});
+
 //--- scenes
 
 await runAll(3);

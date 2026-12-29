@@ -21,7 +21,7 @@ export function openStage(root, picture) {
   const r = renderer(), scene = new T.Scene(), camera = new T.PerspectiveCamera(FOV, 1, 0.1, 400);
   const size = { w: 0, h: 0, tall: false };
   let fns = new Set(), view = null, moving = null, raf = 0, then = 0, t = 0, sun, floor;
-  root.append(r.domElement);
+  root.append(r.domElement); root.classList.add('studio3d'); r.domElement.style.opacity = 1;
 
   const gov = governor(picture === 'light' ? LEVELS.length - 1 : 0, apply);
   function apply() {
@@ -68,6 +68,8 @@ export function openStage(root, picture) {
     root, scene, camera, size, onLost: null,
     get level() { return gov.level; }, get view() { return view; },
     onFrame(f) { fns.add(f); return () => fns.delete(f); },
+    // Runs fn from 0 to 1 over some time, pausing with the game. Nothing waits on it, so a scene can end at any point.
+    tween(ms, fn, done) { let k = 0; const off = stage.onFrame((dt) => { k = Math.min(1, k + (dt * 1000) / Math.max(1, ms)); fn(k); if (k === 1) { off(); done?.(); } }); return off; },
     cut(v) { moving = null; place(v); },
     glide(v, ms, signal) {
       return new Promise((done, no) => { moving = { a: view, b: v, ms, k: 0, done }; signal?.addEventListener('abort', () => no(new Stopped()), { once: true }); });
@@ -82,7 +84,8 @@ export function openStage(root, picture) {
       floor = new T.Mesh(new T.PlaneGeometry(300, 300), new T.ShadowMaterial({ opacity: 0.2 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
       scene.add(sun, sun.target, floor); view = null; apply(); stage.cut({ from: [0, 3, 10], at: [0, 1, 0], fit: [6, 6] });
     },
-    close() { cancelAnimationFrame(raf); offHold(); clean(); fns = new Set(); r.domElement.remove(); if (live === stage) live = null; },
+    close() { cancelAnimationFrame(raf); offHold(); clean(); fns = new Set(); r.domElement.remove(); root.classList.remove('studio3d'); if (live === stage) live = null; },
+    fade(out) { r.domElement.style.opacity = out ? 0 : 1; }, // a blink of white between colors
     stats: () => ({ geometries: r.info.memory.geometries, textures: r.info.memory.textures }),
   };
   measure(); stage.reset(); live = stage; if (!held()) start();

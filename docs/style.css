@@ -100,4 +100,5 @@ svg { display: block; overflow: visible; }
 #bal { width: 100%; height: 44px; accent-color: #1456b8; } .ends { display: flex; justify-content: space-between; margin: -4px 0 12px; font-size: 14px; }
 
 /* 3D */
-canvas.stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: linear-gradient(#ffffff, #f3f6fb 55%, #e3e9f2); }
+.studio3d { background: linear-gradient(#ffffff, #f3f6fb 55%, #dfe6f0); } .studio3d[data-scene=train] { background: linear-gradient(#5cbcf5, #d8f2ff 70%); }
+canvas.stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transition: opacity .25s; }
