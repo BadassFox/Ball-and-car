@@ -7,7 +7,7 @@ import { play, playFunny, startMusic, setBed } from '../sound.js';
 import { visit, phaser, beat, until, rand, ease, out } from './common.js';
 
 const R = 0.95, NEAR = 6.2, PINS = -4.6;
-const LOOK = { from: [0, 7, 17], at: [0, 1.5, 0], fit: [10, 7.4], tall: { from: [0, 8, 15], at: [0, 2.2, 0], fit: [6.4, 9] } };
+const LOOK = { from: [0, 8, 17], at: [0, 1.3, 1.2], fit: [10, 9.6], tall: { from: [0, 8, 15], at: [0, 2.2, 0], fit: [6.4, 9] } };
 const CLOSE = { from: [0, 4.4, 15], at: [0, 2.6, -1], fit: [9, 7], tall: { from: [0, 5, 15], at: [0, 2.7, -1], fit: [5.6, 7.6] } };
 const springy = (k) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
 
