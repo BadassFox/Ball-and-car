@@ -4,6 +4,7 @@ import { ballMaterial, ballHex } from '../balls3.js';
 import { put, mat, bake, pin, PALETTE } from '../models.js';
 import { nameIt, NEXT } from '../naming.js';
 import { play, playFunny, startMusic, setBed } from '../sound.js';
+import { tosser } from '../toss.js';
 import { visit, phaser, beat, until, rand, ease, out } from './common.js';
 
 const R = 0.95, NEAR = 6.2, PINS = -4.6;
@@ -22,7 +23,7 @@ function makeLane() {
 
 export async function run(stage, signal, io) {
   stage.reset(); stage.cut(LOOK);
-  const set = phaser(stage); let phase, early = false, big = null; const go = (n) => { phase = n; set(n); };
+  const set = phaser(stage), toss = tosser(stage); let phase, spoke = 0, early = false, big = null; const go = (n) => { phase = n; set(n); };
   const pins = Object.keys(PALETTE).map((id) => pin(stage, id)), spots = []; for (let row = 0; row < 4; row++) for (let i = 0; i <= row; i++) spots.push([(i - row / 2) * 1.5, PINS - row * 1.15]);
   const ball = new Mesh(new SphereGeometry(R, 36, 24), ballMaterial({ roughness: 0.18 })); ball.castShadow = ball.receiveShadow = true; for (const [x, y] of [[0.2, 0.1], [-0.2, 0.1], [0, -0.22]]) put(ball, new CylinderGeometry(0.1, 0.1, 0.08, 14), mat('#2a3347'), x, y + 0.45, 0.78, 1.05);
   stage.scene.add(makeLane(), ball, ...pins); ball.visible = false;
@@ -31,7 +32,8 @@ export async function run(stage, signal, io) {
   io.onTap = (x, y) => {
     if (big && phase === 'animal') { call(); return; }
     if (phase === 'word') { early = true; play('boing'); stage.tween(300, (k) => { ball.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.12); }); return; }
-    const p = pins.find((q) => q.visible && stage.pick(x, y, [q])); if (p) { p.wiggle(); playFunny(); } else play('spark');
+    const p = pins.find((q) => q.visible && stage.pick(x, y, [q])); if (!p) { toss(x, y); return; }
+    p.wiggle(); const t = performance.now(); if (t - spoke > 900) { spoke = t; play(`animal_${p.colorId}`); } else playFunny(); // each animal answers in its own voice
   };
 
   startMusic('bowling'); setBed(true); go('parade');

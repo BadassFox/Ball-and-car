@@ -4,6 +4,7 @@ import { Balls3, ballBudget, ballMesh, ballMaterial, ballHex } from '../balls3.j
 import { cart as makeCart, put, mat } from '../models.js';
 import { nameIt } from '../naming.js';
 import { play, playFunny, startMusic, setBed, hum } from '../sound.js';
+import { tosser } from '../toss.js';
 import { visit, single, phaser, beat, until, patter, rand, out, kickAt, swap } from './common.js';
 
 const R = 0.24, LAYER = R * 1.7, TUBE = { x: -2.1, z: -0.6, r: 1.28, low: 3.1, high: 7.6 }, HOME = 2.3, AWAY = 13;
@@ -26,7 +27,7 @@ export async function run(stage, signal, io) {
   stage.reset(); stage.cut(VIEW);
   const set = phaser(stage), max = ballBudget(stage), balls = new Balls3(max);
   Object.assign(balls.walls, { minX: -6, maxX: 6, minZ: -3.2, maxZ: 5 });
-  const mesh = ballMesh(stage, balls), tube = makeTube(stage), cart = makeCart(stage); cart.rotation.y = Math.PI; stage.scene.add(cart); patter(stage, balls);
+  const mesh = ballMesh(stage, balls), tube = makeTube(stage), toss = tosser(stage), cart = makeCart(stage); cart.rotation.y = Math.PI; stage.scene.add(cart); patter(stage, balls);
   let color, left = 0, shots = 0, phase; const go = (n) => { phase = n; set(n); };
   const roll = (from, to, ms) => stage.tween(ms, (k) => { const x = from + (to - from) * out(k); cart.roll(Math.abs(x - cart.position.x)); cart.position.x = x; });
   function shoot() {
@@ -40,7 +41,9 @@ export async function run(stage, signal, io) {
   }
   io.onTap = (x, y) => {
     if (phase === 'load') { shoot(); left -= 350; return; }
-    if (kickAt(stage, balls, x, y)) playFunny(); else play('spark');
+    if (stage.pick(x, y, [cart])) { cart.kickback(); toss.from(cart.muzzle(), color.id, R * 1.25); play('shoot', shots++ % 16); return; }
+    if (phase !== 'hush' && stage.pick(x, y, [tube.g])) { play('boing'); stage.tween(600, (k) => { tube.g.rotation.z = Math.sin(k * Math.PI * 5) * 0.06 * (1 - k); }); return; }
+    if (kickAt(stage, balls, x, y)) playFunny(); else toss(x, y);
   };
 
   startMusic('machine'); setBed(true);

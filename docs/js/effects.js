@@ -43,6 +43,8 @@ export const EFFECTS = {
   flash: (c, o, t) => { for (let i = 0; i < 4; i++) N(c, o, 'sine', i % 2 ? 1568 : 1175, t + i * 0.12, 0.12, 0.5); },
   horn_0: siren('square', 440, 554, 0.36, 0.07), horn_1: siren('square', 294, 370, 0.72, 0.09), horn_2: siren('sawtooth', 196, 233, 0.97, 0.2), horn_3: siren('square', 740, 740, 0.41, 0.06),
   horn_4: (c, o, t) => { for (let i = 0; i < 3; i++) { N(c, o, 'triangle', 620, t + i * 0.98, 0.5, 0.42, 1180, 0.03); N(c, o, 'triangle', 1180, t + i * 0.98 + 0.48, 0.5, 0.42, 620, 0.01); } }, // fire engine
+  // The same horns as one short beep, for taps.
+  ...Object.fromEntries([[440, 554, 'square'], [294, 370, 'square'], [196, 233, 'sawtooth'], [740, 740, 'square'], [620, 1180, 'triangle']].map(([lo, hi, type], i) => [`beep_${i}`, (c, o, t) => { for (const [d, l, f] of [[0, 0.12, lo], [0.16, 0.24, hi]]) { N(c, o, type, f, t + d, l, 0.12, f, 0.01); N(c, o, 'triangle', f, t + d, l, 0.32, f, 0.01); } }])),
   ...Object.fromEntries(Object.entries(ANIMALS).map(([k, f]) => [`animal_${k}`, f])),
   boing: (c, o, t) => { const f = 230 + Math.random() * 160; wobble(c, o, f, t, 0.55, 0.6, 24, f * 0.45); wobble(c, o, f * 2, t, 0.4, 0.2, 24, f * 0.9, 'sine'); },
   squeak: (c, o, t) => { N(c, o, 'sine', 1300, t, 0.09, 0.5, 2100); N(c, o, 'sine', 2000, t + 0.1, 0.12, 0.45, 1150); },
@@ -67,7 +69,7 @@ export const EFFECTS = {
   ding: (c, o, t, n = 0) => { N(c, o, 'sine', 350, t, 0.1, 0.6, 1100); const f = SCALE[n % SCALE.length]; LEAD.marimba(c, o, f, t + 0.06, 1); N(c, o, 'sine', f * 2, t + 0.06, 0.5, 0.2); },
   cheer: (c, o, t) => { ['C5', 'E5', 'G5', 'C6', 'G5', 'C6'].forEach((f, i) => LEAD.toy(c, o, freq(f), t + [0, 0.12, 0.24, 0.36, 0.54, 0.66][i], 0.9)); for (let i = 0; i < 60; i++) H(c, o, 'bandpass', 1100 + Math.random() * 1500, t + 0.3 + Math.random() * 1.7, 0.035, 0.3); },
 };
-const LOUDER = { knock: 1.6, clack: 2, bowl: 2.2, animal_black: 0.75, horn_0: 1.5, horn_1: 1.3, horn_3: 1.6, door: 1.2, pour: 1.3, boing: 1.5, squeak: 1.3, quack: 3, bubble: 1.3, awooga: 2, pop: 1.6, tick: 2.6, plop: 2.4, motor: 3.2, whoosh: 1.4 }; // evens them out
+const LOUDER = { knock: 1.6, clack: 2, bowl: 2.2, animal_black: 0.75, horn_0: 1.5, horn_1: 1.3, horn_3: 1.6, beep_2: 1.3, door: 1.2, pour: 1.3, boing: 1.5, squeak: 1.3, quack: 3, bubble: 1.3, awooga: 2, pop: 1.6, tick: 2.6, plop: 2.4, motor: 3.2, whoosh: 1.4 }; // evens them out
 export function fire(name, c, out, t, n) {
   const g = c.createGain(); g.gain.value = LOUDER[name] || 1; g.connect(out); EFFECTS[name](c, g, t, n);
 }

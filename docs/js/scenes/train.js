@@ -5,6 +5,7 @@ import { letters, shapeSolid } from '../letters.js';
 import { nameIt, showSign, NEXT } from '../naming.js';
 import { play, playFunny, say, startMusic, setBed } from '../sound.js';
 import { wait } from '../clock.js';
+import { tosser, nearest, finger } from '../toss.js';
 import { ride, phaser, until } from './common.js';
 
 export const BEAT = 2000;
@@ -65,7 +66,7 @@ export async function run(stage, signal, io) {
       if (aim !== null) { focus += (aim - focus) * Math.min(1, dt * 2.6); stage.cut(look(train.position.x + focus)); }
       for (const l of loads) if (l.sign.visible) { l.sign.getWorldPosition(v); l.sign.rotation.y = Math.atan2(stage.camera.position.x - v.x, stage.camera.position.z - v.z); }
     } else {
-      far += dt * 2.5; two.forEach((c, i) => { const u = (((far - (i ? 2.44 + (i - 1) * 2.2 : 0)) / round) % 1 + 1) % 1, p = loop.getPointAt(u), d = loop.getTangentAt(u); c.position.set(p.x, 0, p.z); c.rotation.y = -Math.atan2(d.z, d.x); c.roll(dt * 3); });
+      far += dt * 2.5; two.forEach((c, i) => { const u = (((far - (i ? 2.44 + (i - 1) * 2.2 : 0)) / round) % 1 + 1) % 1, p = loop.getPointAt(u), d = loop.getTangentAt(u); c.position.set(p.x, 0, p.z); c.rotation.y = -Math.atan2(d.z, d.x); c.roll(dt * 3); if (c.hopAt < 1) { c.hopAt = Math.min(1, c.hopAt + dt * 2.2); c.position.y = Math.sin(c.hopAt * Math.PI) * 0.9; } });
     }
     if ((puffAt += dt) > 0.45) { puffAt = 0; const p = puffs[puffNo++ % puffs.length], e = line.visible ? loco : two[0]; e.localToWorld(p.position.copy(e.userData.top)); p.visible = true; const y = p.position.y; stage.tween(1700, (k) => { p.position.y = y + k * 2; p.scale.setScalar((0.5 + k * 1.3) * (1 - k * k * 0.95)); }, () => { p.visible = false; }); }
   });
@@ -76,14 +77,14 @@ export async function run(stage, signal, io) {
     stage.tween(150, (k) => l.box.scale.set(1 + k * 0.25, 1 - k * 0.98, 1 + k * 0.25), () => { l.box.visible = false; });
     stage.tween(420, (k) => { l.sign.scale.setScalar(Math.max(0.01, l.size * (1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2))); l.sign.position.y = l.base + Math.sin(k * Math.PI) * 0.7; });
   }
-  let toots = 0;
+  let toots = 0; const toss = tosser(stage), toot = () => play(toots++ % 3 === 2 ? 'bell' : 'toot');
   io.onTap = (x, y) => {
     if (line.visible) {
       const reach = Math.min(stage.size.w, stage.size.h) * 0.22; let best = -1, near = reach; loads.forEach((l, i) => { l.getWorldPosition(v); v.y += 0.8; const s = stage.project(v.toArray()), d = Math.hypot(s.x - x, s.y - y); if (d < near) { near = d; best = i; } });
       if (best >= 0) { const was = loads[best].userData.open; open(loads[best], best); if (was) playFunny(); return; }
-      loco.hop();
-    } else two[0].hop();
-    play(toots++ % 3 === 2 ? 'bell' : 'toot');
+      if (stage.pick(x, y, [loco])) { loco.hop(); toot(); return; }
+    } else { const c = nearest(stage, two, x, y, finger(stage), 0.8); if (c === two[0]) { c.hop(); toot(); return; } if (c) { c.hopAt = 0; playFunny(); return; } }
+    toss(x, y);
   };
   // Each number starts on the beat; if a voice runs longer, the next one waits for it.
   async function numbers(lang, on) { for (let i = 0; i < 10; i++) { const id = `n${i + 1}`; stage.root.dataset.word = id; const after = on(i); await Promise.all([say(id, lang, signal), wait(until.scale(BEAT), signal)]); after?.(); } }

@@ -5,6 +5,7 @@ import { put, mat, bake, vehicle, KINDS, PALETTE } from '../models.js';
 import { shuffle } from '../words.js';
 import { nameIt } from '../naming.js';
 import { play, playFunny, startMusic, setBed } from '../sound.js';
+import { tosser } from '../toss.js';
 import { visit, single, phaser, until, patter, rand, ease, out, kickAt, swap } from './common.js';
 
 const W = 4.3, D = 2.7, H = 3.7, QUEUE = 4.6, GAP = 3.3, OUT = -5.2;
@@ -28,18 +29,23 @@ function makeGarage() {
 
 export async function run(stage, signal, io) {
   stage.reset(); stage.cut(LOOK.parade);
-  const set = phaser(stage), max = ballBudget(stage), R = 0.205 * Math.cbrt(600 / max), balls = new Balls3(max), house = makeGarage(); let phase; const go = (n) => { phase = n; set(n); };
+  const set = phaser(stage), max = ballBudget(stage), R = 0.205 * Math.cbrt(600 / max), balls = new Balls3(max), house = makeGarage(), toss = tosser(stage); let phase, shaking = false; const go = (n) => { phase = n; set(n); };
   Object.assign(balls.walls, { minX: -9.5, maxX: 9, minZ: -2.6, maxZ: 3.6 }); stage.scene.add(house.g); ballMesh(stage, balls); patter(stage, balls);
   const back = { x: 0, y: 12, z: -D / 2 - 0.35, w: W + 0.4, h: 24, d: 0.7 }, front = { x: 0, y: 12, z: D / 2 + 0.35, w: W + 0.4, h: 24, d: 0.7 }, shut = { x: W / 2 + 0.35, y: 12, z: 0, w: 0.7, h: 24, d: D }, gate = { x: -W / 2 - 0.35, y: 12, z: 0, w: 0.7, h: 24, d: D };
   const cars = shuffle([...Array(KINDS).keys()]).map((k) => { const v = vehicle(stage, k); v.rotation.y = Math.PI; stage.scene.add(v); return v; }); let now = null, color, extra = 0;
   const drive = (v, to, ms, curve = ease, solid) => { const from = v.position.x; return stage.tween(ms, (k) => { const x = from + (to - from) * curve(k); v.roll(from > to ? v.position.x - x : x - v.position.x); v.position.x = x; if (solid) { solid.x = x; balls.wake(); } }); };
   const line = (skip, ms) => cars.slice(skip).forEach((v, i) => drive(v, QUEUE + i * GAP, ms));
   const swing = (d, to, ms) => { const from = d.rotation.y; play('door'); stage.tween(ms, (k) => { d.rotation.y = from + (to - from) * out(k); }); };
+  function shake() { // the garage wobbles like jelly and every ball in it jumps
+    if (balls.count) balls.kick(0, 0, 0, 4.5, 7); playFunny(); if (shaking) return; shaking = true;
+    stage.tween(520, (k) => { const s = Math.sin(k * Math.PI * 4) * (1 - k); house.g.scale.set(1 + s * 0.05, 1 - s * 0.07, 1 + s * 0.05); }, () => { house.g.scale.setScalar(1); shaking = false; });
+  }
   io.onTap = (x, y) => {
     const v = cars.find((c) => c.visible && stage.pick(x, y, [c]));
-    if (v) { play('honk'); v.hop(); return; }
-    if (phase === 'load') { extra += 8; play('plop'); return; }
-    if (kickAt(stage, balls, x, y)) playFunny(); else play('spark');
+    if (phase === 'load') { extra += 8; play('plop'); }
+    if (v) { play(`beep_${v.kind}`); if (v === now && phase !== 'burst' && phase !== 'leave') v.hop(); else v.trick(); return; } // inside the garage there is only room to hop
+    if (stage.pick(x, y, [house.g])) { shake(); return; }
+    if (kickAt(stage, balls, x, y)) playFunny(); else toss(x, y);
   };
 
   startMusic('garage'); setBed(true); go('parade'); play('motor');

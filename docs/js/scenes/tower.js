@@ -5,6 +5,7 @@ import { put, mat, bake, PALETTE } from '../models.js';
 import { shuffle } from '../words.js';
 import { nameIt } from '../naming.js';
 import { play, playFunny, startMusic, setBed } from '../sound.js';
+import { tosser, nearest, finger } from '../toss.js';
 import { visit, phaser, beat, until, ease, swap } from './common.js';
 
 const R = 0.42, TOP = 6.4, HIGH = 5, LOW = 0.5, TURNS = 2.5, STEPS = 32, MANY = 6, REACH = 1.7, HOLE = 1.08;
@@ -37,7 +38,7 @@ function makeMallet() { // swings from its grip, which sits at the origin
 
 export async function run(stage, signal, io) {
   stage.reset(); stage.cut(LOOK.top);
-  const lid = makeTop(), mallet = makeMallet(), shape = stage.own(new SphereGeometry(R, 24, 16)); stage.scene.add(makeTower(), lid, mallet);
+  const lid = makeTop(), mallet = makeMallet(), tower = makeTower(), shape = stage.own(new SphereGeometry(R, 24, 16)), small = stage.own(new SphereGeometry(0.24, 16, 12)), toss = tosser(stage), extras = new Set(); stage.scene.add(tower, lid, mallet);
   const make = (id, name = '') => { const m = new Mesh(shape, ballMaterial()); m.material.color.set(ballHex(id)); m.castShadow = m.receiveShadow = true; m.name = name; return m; };
   const REST = 0.5, DOWN = -0.1; mallet.rotation.z = REST;
   let phase, color, inHoles = [], rolled = [], knocked = 0, swinging = false, queued = 0, swings = 0; const set = phaser(stage), go = (n) => { phase = n; set(n); };
@@ -48,24 +49,43 @@ export async function run(stage, signal, io) {
     swinging = true; stage.root.dataset.swings = ++swings; const mine = inHoles[0]; let hit = false; knocked++;
     stage.tween(420, (k) => {
       const a = k < 0.35 ? REST + (k / 0.35) * 0.35 : k < 0.55 ? REST + 0.35 - ((k - 0.35) / 0.2) * (REST + 0.35 - DOWN) : DOWN + ((k - 0.55) / 0.45) * (REST - DOWN); mallet.rotation.z = a;
-      if (k >= 0.55 && !hit) { hit = true; play('knock'); stage.tween(160, (q) => { mine.position.y = 0.14 - q * 1.1; }, () => { play('plop'); if (knocked < MANY) stage.tween(260, (q) => { mine.position.y = -0.6 + ease(q) * 0.74; }); else mine.visible = false; }); }
+      if (k >= 0.55 && !hit) { hit = true; play('knock'); bounce(inHoles.slice(1), 0.35); stage.tween(160, (q) => { mine.position.y = 0.14 - q * 1.1; }, () => { play('plop'); if (knocked < MANY) stage.tween(260, (q) => { mine.position.y = -0.6 + ease(q) * 0.74; }); else mine.visible = false; }); }
     }, () => { swinging = false; if (queued) { queued = 0; swing(); } });
   }
   const exit = [[-REACH, LOW + R, 0], [-2.35, 0.42 + R, 1.3], [-2.75, 0.2 + R, 2.6], [-2.45, 0.16 + R, 3.3]];
   function release(i, down, along) { // a planned path, so no ball can ever get stuck
-    const b = make(color.id, 'rolled'), path = new CatmullRomCurve3([...exit, [slot(i) * 0.5 - 1.2, 0.16 + R, 3.4], [slot(i), 0.16 + R, 3.4]].map((q) => new Vector3(...q)), false, 'centripetal'); let u = 0, k = 0, was = -1; stage.scene.add(b); rolled.push(b); b.userData.hop = 0;
+    const b = make(color.id, 'rolled'), path = new CatmullRomCurve3([...exit, [slot(i) * 0.5 - 1.2, 0.16 + R, 3.4], [slot(i), 0.16 + R, 3.4]].map((q) => new Vector3(...q)), false, 'centripetal'); let u = 0, k = 0, was = -1; stage.scene.add(b); rolled.push(b); b.userData.lift = 0; b.userData.slot = i;
     const off = stage.onFrame((dt) => {
       if (u < 1) {
         u = Math.min(1, u + (dt * 1000) / down); const a = spin(u), f = u * STEPS, n = Math.floor(f); if (n !== was) { was = n; play('clack', n); }
-        b.position.set(Math.cos(a) * REACH, HIGH + (LOW - HIGH) * u + R + Math.abs(Math.sin((f - n) * Math.PI)) * 0.16, Math.sin(a) * REACH);
-      } else if (k < 1) { k = Math.min(1, k + (dt * 1000) / along); path.getPointAt(1 - (1 - k) ** 1.6, b.position); if (k === 1) { play('clack', 4); b.userData.home = true; off(); } }
+        b.position.set(Math.cos(a) * REACH, HIGH + (LOW - HIGH) * u + R + Math.abs(Math.sin((f - n) * Math.PI)) * 0.16 + b.userData.lift, Math.sin(a) * REACH);
+      } else if (k < 1) { k = Math.min(1, k + (dt * 1000) / along); path.getPointAt(1 - (1 - k) ** 1.6, b.position); b.position.y += b.userData.lift; if (k === 1) { play('clack', 4); b.position.y -= b.userData.lift; b.userData.home = true; off(); } }
     });
   }
-  function hop(b) { if (!b?.userData.home || b.userData.busy) return false; b.userData.busy = true; const y = b.position.y; stage.tween(480, (k) => { b.position.y = y + Math.sin(k * Math.PI) * 1.1; }, () => { b.userData.busy = false; play('clack', 6); }); return true; }
+  // A tapped ball jumps. In the row each one has its own note, low to high from left to right, like a xylophone.
+  function hop(b) {
+    const d = b.userData; play('ding', [0, 1, 2, 4, 5, 7][MANY - 1 - d.slot]); if (!d.home) play('squeak'); if (d.busy) return; d.busy = true; const home = 0.16 + R;
+    stage.tween(480, (k) => { d.lift = Math.sin(k * Math.PI) * 1.1; if (d.home) b.position.y = home + d.lift; }, () => { d.busy = false; d.lift = 0; if (d.home) b.position.y = home; play('clack', 6); });
+  }
+  // A tap on the tower lets a small extra ball out right there. It runs down the inside of the steps and off the front.
+  const drop = (b) => { extras.delete(b); b.removeFromParent(); b.material.dispose(); };
+  function extra(y) {
+    if (extras.size >= 8) return false;
+    const near = Math.min(0.85, Math.max(0, (HIGH - y) / (HIGH - LOW))); let u = near, best = -9; for (let q = -0.2; q <= 0.2; q += 0.01) { const f = Math.sin(spin(near + q)) - Math.abs(q); if (near + q >= 0 && near + q < 0.95 && f > best) { best = f; u = near + q; } }
+    const r = 0.24, b = new Mesh(small, ballMaterial()), v = new Vector3(); let was = -1, fall = 0; b.material.color.set(ballHex(color.id)); b.castShadow = true; b.name = 'extra'; stage.scene.add(b); extras.add(b);
+    const off = stage.onFrame((dt) => {
+      if (!extras.has(b)) { off(); return; }
+      if (u < 1) { u = Math.min(1, u + dt / 3.4); const a = spin(u), f = u * STEPS, n = Math.floor(f); if (n !== was) { was = n; play('tick'); } b.position.set(Math.cos(a) * 0.98, HIGH + (LOW - HIGH) * u + r + Math.abs(Math.sin((f - n) * Math.PI)) * 0.3, Math.sin(a) * 0.98); if (u === 1) v.set(-3.4, 3, 1.6); return; }
+      fall += dt; v.y -= 16 * dt; b.position.addScaledVector(v, dt); if (b.position.y < r) { b.position.y = r; v.y = Math.abs(v.y) * 0.6; } b.scale.setScalar(Math.max(0.01, Math.min(1, 2.4 - fall * 2))); if (fall > 1.2) { off(); drop(b); }
+    }); return true;
+  }
+  const bounce = (list, high) => { for (const b of list) { if (!b.visible || b.userData.busy) continue; b.userData.busy = true; const y = b.position.y; const free = () => !(swinging && b === inHoles[0]); stage.tween(420, (k) => { if (free()) b.position.y = y + Math.sin(k * Math.PI) * high; }, () => { if (free()) b.position.y = y; b.userData.busy = false; }); } }; // the mallet wins
   io.onTap = (x, y) => {
-    if (phase === 'hit') { swing(); return; }
-    let best = null, near = 1e9; for (const b of rolled) { const s = stage.project(b.position.toArray()), d = Math.hypot(s.x - x, s.y - y); if (b.userData.home && d < near) { near = d; best = b; } }
-    if (hop(best)) playFunny(); else play('spark');
+    if (phase === 'enter') { bounce(inHoles, 0.9); playFunny(); return; }
+    if (phase === 'hit') { if (knocked < MANY) swing(); else { bounce(inHoles.slice(1), 0.7); playFunny(); } return; }
+    const b = nearest(stage, rolled, x, y, finger(stage)); if (b) { hop(b); return; }
+    const hit = stage.pick(x, y, [tower]); if (hit && hit.point.y > 0.5 && extra(hit.point.y)) { play('pop'); return; }
+    toss(x, y);
   };
 
   startMusic('tower'); setBed(true);
@@ -83,6 +103,6 @@ export async function run(stage, signal, io) {
     const last = rolled.at(-1); while (!last.userData.home) await beat(signal);
     await until(2300, signal);
     await nameIt(stage, color.id, color.langs[0], signal, { at: [0, stage.size.tall ? 3.2 : 2.6, 3.4], height: 1.9 });
-    phase = 'gone'; await swap(stage, signal, () => { for (const b of [...inHoles, ...rolled]) { b.removeFromParent(); b.material.dispose(); } rolled = []; });
+    phase = 'gone'; await swap(stage, signal, () => { for (const b of [...inHoles, ...rolled]) { b.removeFromParent(); b.material.dispose(); } rolled = []; for (const b of [...extras]) drop(b); });
   }
 }

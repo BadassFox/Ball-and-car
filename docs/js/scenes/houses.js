@@ -4,6 +4,7 @@ import { house as makeHouse, vehicle, KINDS, PALETTE } from '../models.js';
 import { shuffle } from '../words.js';
 import { nameIt } from '../naming.js';
 import { play, playFunny, startMusic, setBed } from '../sound.js';
+import { tosser } from '../toss.js';
 import { visit, phaser, until, patter, rand, ease, out, kickAt } from './common.js';
 
 const GAP = 5.2, IN = -0.6, STOP = 3.3, SIZE = 0.88;
@@ -18,14 +19,16 @@ export async function run(stage, signal, io) {
   const cars = list.map((c, i) => { const v = vehicle(stage, kinds[i % KINDS]); v.scale.setScalar(SIZE); v.rotation.y = -Math.PI / 2; v.position.set(at(i), 0, IN); v.visible = false; stage.scene.add(v); return v; });
   const walls = row.map((h, i) => ({ x: at(i), y: 1.3, z: 0, w: 2.9, h: 2.6, d: 2.5 })), car = { x: 0, y: -9, z: 0, w: 1.15, h: 1.35, d: 2.2 }; balls.blocks = [...walls, car];
   Object.assign(balls.walls, { minX: -3.4, maxX: last + 3.4, minZ: 0.6, maxZ: 6 }); ballMesh(stage, balls); patter(stage, balls);
-  let now = null, extra = 0;
+  let now = null, extra = 0; const toss = tosser(stage);
   const drive = (v, to, ms) => { const from = v.position.z; return stage.tween(ms, (k) => { const z = from + (to - from) * ease(k); v.roll(z - v.position.z); v.position.z = z; if (z > 1.6) { Object.assign(car, { x: v.position.x, y: 0.7, z }); balls.wake(); } else car.y = -9; }); };
   const door = (h, open) => { play('door'); const from = h.door.rotation.y, to = open ? 1.9 : 0; stage.tween(420, (k) => { const a = from + (to - from) * out(k); h.door.rotation.y = a; h.door.position.set(1.15 + Math.sin(a) * 0.9, 0.99, 0.9 - Math.cos(a) * 0.9); }); };
   const show = (v) => { v.flash(true); v.hop(); play(`horn_${v.kind}`); };
   io.onTap = (x, y) => {
-    if (now && phase !== 'load' && stage.pick(x, y, [now])) { if (phase === 'lights') now.hop(); else { now.hop(); play('honk'); now.flash(true); const v = now; stage.tween(700, () => {}, () => { if (phase !== 'lights') v.flash(false); }); } return; }
+    if (now && phase !== 'load' && stage.pick(x, y, [now])) { if (phase === 'lights') now.hop(); else { now.hop(); play(`beep_${now.kind}`); now.flash(true); const v = now; stage.tween(700, () => {}, () => { if (phase !== 'lights') v.flash(false); }); } return; }
     if (phase === 'load') { extra += 8; play('plop'); return; }
-    if (kickAt(stage, balls, x, y)) playFunny(); else play('spark');
+    const h = row.find((q) => stage.pick(x, y, [q]));
+    if (h) { play('pop'); for (let i = 0; i < 2; i++) toss.from(h.localToWorld(h.mouth.clone()), h.colorId); if (!h.busy) { h.busy = true; stage.tween(450, (k) => { const s = Math.sin(k * Math.PI * 3) * (1 - k); h.scale.set(1 + s * 0.06, 1 - s * 0.08, 1 + s * 0.06); }, () => { h.scale.setScalar(1); h.busy = false; }); } return; } // a tapped house pops balls out of its chimney
+    if (kickAt(stage, balls, x, y)) playFunny(); else toss(x, y);
   };
 
   startMusic('houses'); setBed(true); go('row'); stage.cut(wide(last)); play('bell');

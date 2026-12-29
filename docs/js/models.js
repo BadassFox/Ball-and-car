@@ -72,13 +72,23 @@ export function vehicle(stage, kind) {
   const nose = [1.14, 1.36, 1.24, 0.84, 1.36][kind], low = kind === 3 ? 0.98 : 0.82;
   if (kind !== 3) { both((s) => put(g, ball(0.12), lamp, nose, low, s * 0.4)); put(g, box(0.16, 0.18, 1.24, 0.07), mat('#e8edf5'), nose, 0.52, 0); } else both((s) => put(g, ball(0.11), lamp, nose, low, s * 0.42));
   bake(g, turning);
-  const out = new Color(); let flashing = null;
+  const out = new Color(); let flashing = null, busy = false, tricks = 0;
   return Object.assign(root, {
     kind, body,
     paint(hex, ms = 400) { const from = body.color.clone(); out.set(hex === '#ffffff' ? '#fbfbf7' : hex || GRAY); const to = out.clone(); if (!ms) body.color.copy(to); else stage.tween(ms, (k) => body.color.copy(from).lerp(to, k)); root.userData.hex = hex; },
     roll(d) { for (const w of turning) w.rotation.z -= d / w.userData.r; },
     flash(on) { flashing?.(); flashing = null; lamp.emissiveIntensity = beacon.emissiveIntensity = 0; if (on) flashing = stage.onFrame((dt, t) => { const a = Math.sin(t * 16) > 0; lamp.emissiveIntensity = a ? 2.2 : 0.2; beacon.emissiveIntensity = a ? 0.2 : 2.6; g.rotation.x = Math.sin(t * 22) * 0.02; }); },
     hop() { stage.tween(420, (k) => { g.position.y = Math.sin(k * Math.PI) * 0.5; g.rotation.z = Math.sin(k * Math.PI * 2) * 0.09; }); },
+    // A different trick for each tap. Taps during a trick wait for the next one.
+    trick() {
+      if (busy) return false; busy = true; const n = tricks++ % 3; root.userData.trick = ['hop', 'wheelie', 'spin'][n];
+      stage.tween([420, 900, 850][n], (k) => {
+        const s = Math.sin(k * Math.PI);
+        if (n === 0) { g.position.y = s * 0.7; g.rotation.z = Math.sin(k * Math.PI * 2) * 0.12; }
+        else if (n === 1) { const a = Math.min(1, s * 1.5) * 0.6 + Math.sin(k * Math.PI * 6) * 0.05 * s; g.rotation.z = a; g.position.y = Math.sin(a) * 1; }
+        else { const e = k * k * (3 - 2 * k); g.rotation.y = e * Math.PI * 2; g.position.y = s * 0.9; }
+      }, () => { g.position.y = g.rotation.y = g.rotation.z = 0; busy = false; }); return true;
+    },
   });
 }
 

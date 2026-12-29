@@ -190,6 +190,31 @@ check('train: a tap opens the next block early without saying it', async () => {
   const r = await p.evaluate(async () => { const said = log.length, b = st.scene.getObjectByName('load 2'), q = st.project(b.getWorldPosition(new T.Vector3()).toArray()), t = performance.now(); document.getElementById('app').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: q.x, clientY: q.y })); while (!b.userData.open && performance.now() - t < 1000) await new Promise((r) => setTimeout(r, 5)); const ms = performance.now() - t; await new Promise((r) => setTimeout(r, 300)); return { ms, more: log.slice(said).filter((e) => e.on && e.id !== 'n1' && e.id !== 'n2').length, x: q.x }; });
   assert.ok(r.ms < 100, JSON.stringify(r)); assert.equal(r.more, 0); await ctx.close();
 });
+// Where something in the scene is on the screen, found by its name.
+const spot = (p, name, up = 0) => p.evaluate(([n, up]) => { const o = st.scene.getObjectByName(n), v = o.getWorldPosition(new T.Vector3()); v.y += up; return st.project(v.toArray()); }, [name, up]);
+const named = (p, name) => p.evaluate((n) => { let k = 0; st.scene.traverse((o) => { if (o.name === n) k++; }); return k; }, name);
+for (const [name, at, x, y] of [['machine', 'enter', 60, 860], ['tower', 'line', 30, 120], ['garage', 'parade', 60, 100], ['bowling', 'bowl', 40, 100], ['houses', 'row', 200, 60], ['train', 'count', 30, 60], ['train', 'winding', 30, 80]]) check(`taps: an empty spot in ${name} (${at}) drops a bouncing ball under the finger`, async () => {
+  const { ctx, p } = await scene(name, { settings: { on: ['red', 'blue'] } }); await phase(p, at, 90000); await p.waitForTimeout(300); assert.equal(await named(p, 'toss'), 0);
+  await tap(p, x, y); assert.equal(await named(p, 'toss'), 1); const s = await spot(p, 'toss'); assert.ok(Math.hypot(s.x - x, s.y - y) < 60, JSON.stringify(s)); await p.waitForTimeout(350); await p.screenshot({ path: `/tmp/shots/toss-${name}-${at}.png` });
+  for (let i = 0; i < 40; i++) await tap(p, x, y); assert.ok(await named(p, 'toss') <= 12); await p.waitForFunction(() => !st.scene.getObjectByName('toss'), null, { timeout: 9000 }); assert.deepEqual(await p.evaluate('errs'), []); await ctx.close();
+});
+check('tower: taps make rolling balls jump, send extra balls and never change the six', async () => {
+  const { ctx, p } = await scene('tower', { settings: { on: ['red', 'blue'] } }); await phase(p, 'roll'); await p.waitForTimeout(2600);
+  const up = await p.evaluate(async () => { const b = []; st.scene.traverse((o) => { if (o.name === 'rolled' && !o.userData.home) b.push(o); }); const o = b.sort((a, c) => c.position.z - a.position.z)[0], q = st.project(o.position.toArray()); document.getElementById('app').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: q.x, clientY: q.y })); let best = 0; for (let i = 0; i < 30; i++) { best = Math.max(best, o.userData.lift || 0); await new Promise((r) => setTimeout(r, 30)); } return best; }); assert.ok(up > 0.5, `${up}`);
+  const t = await p.evaluate(() => st.project([0, 1.4, 0.7])); await tap(p, t.x, t.y); await p.waitForTimeout(200); await p.screenshot({ path: '/tmp/shots/tower-extra.png' });
+  let most = 0; for (let i = 0; i < 40; i++) { await tap(p, t.x + (i % 5) * 12 - 24, t.y - (i % 7) * 14); most = Math.max(most, await named(p, 'extra')); } assert.ok(most >= 3 && most <= 10, `${most}`);
+  await phase(p, 'word', 60000); assert.equal(await named(p, 'rolled'), 6); await phase(p, 'enter', 30000); assert.equal(await named(p, 'extra'), 0); assert.deepEqual(await p.evaluate('errs'), []); await ctx.close();
+});
+check('garage: a car does a hop, a wheelie and a spin, and ends as it began', async () => {
+  const { ctx, p } = await scene('garage', { settings: { on: ['red', 'blue'] } }); await phase(p, 'parade'); await p.waitForTimeout(5200); const seen = [];
+  for (let i = 0; i < 3; i++) { seen.push(await p.evaluate(async () => { let v; st.scene.traverse((o) => { if (o.body && 'kind' in o && (!v || o.position.x < v.position.x)) v = o; }); const q = st.project([v.position.x, 0.9, 0.4]); document.getElementById('app').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: q.x, clientY: q.y })); window.car = v; return v.userData.trick; })); await p.waitForTimeout(i ? 380 : 200); await p.screenshot({ path: `/tmp/shots/trick-${seen.at(-1)}.png` }); await p.waitForFunction(() => { const o = car.children[0]; return o.position.y === 0 && o.rotation.y === 0 && o.rotation.z === 0; }, null, { polling: 30, timeout: 8000 }); }
+  assert.deepEqual(seen, ['hop', 'wheelie', 'spin']); const g = await p.evaluate(() => { const o = car.children[0]; return [o.position.y, o.rotation.y % (Math.PI * 2), o.rotation.z].map((x) => Math.abs(x)); }); assert.ok(g.every((x) => x < 0.03), g.join()); assert.deepEqual(await p.evaluate('errs'), []); await ctx.close();
+});
+check('garage: tapping the garage makes the balls inside jump, and none get out', async () => {
+  const { ctx, p } = await scene('garage', { settings: { on: ['red', 'blue'] } }); await phase(p, 'load', 60000); await p.waitForTimeout(2600);
+  const r = await p.evaluate(async () => { const s = st.scene.getObjectByName('balls').userData.sim, fast = () => { let m = 0; for (let i = 0; i < s.count; i++) if (s.pos[i * 3 + 1] < 2) m = Math.max(m, (s.pos[i * 3 + 1] - s.old[i * 3 + 1]) * 120); return m; }; const a = fast(), q = st.project([-2.1, 3.6, 1.4]); document.getElementById('app').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: q.x, clientY: q.y })); const b = fast(); for (let i = 0; i < 12; i++) { document.getElementById('app').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: q.x, clientY: q.y })); await new Promise((r) => setTimeout(r, 90)); } let out = 0; for (let i = 0; i < s.count; i++) if (Math.abs(s.pos[i * 3]) > 2.4 || Math.abs(s.pos[i * 3 + 2]) > 1.7) out++; return { a, b, out }; });
+  assert.ok(r.b > r.a + 1.5, JSON.stringify(r)); assert.equal(r.out, 0); await ctx.close();
+});
 //--- end of scenes
 const ORDER = ['machine', 'tower', 'garage', 'bowling', 'houses', 'train'];
 check('show: home has six pictures, all on screen both ways', async () => {
