@@ -1,0 +1,72 @@
+// Drives the 3D scenes in Chromium with Android-like touch. Usage: node tests/e2e3d.js [part of a check's name]
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
+const PORT = 9000 + Math.floor(Math.random() * 900);
+const server = spawn('python3', ['-m', 'http.server', String(PORT), '-d', 'docs'], { stdio: 'ignore' });
+await new Promise((r) => setTimeout(r, 800));
+const URL_ = `http://localhost:${PORT}/`;
+mkdirSync('/tmp/shots', { recursive: true });
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const only = process.argv[2];
+let failed = 0;
+
+const stub = (ms) => `(() => { window.log = []; window.errs = [];
+  addEventListener('error', e => errs.push(e.message)); addEventListener('unhandledrejection', e => errs.push(String(e.reason?.stack || e.reason)));
+  document.addEventListener('say', e => log.push({ ...e.detail, t: performance.now() })); let t;
+  Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => [{ lang: 'en-US', localService: true }, { lang: 'ko_KR', localService: true }], speak(u) { t = setTimeout(() => u.onend?.(), ${ms}); }, cancel() { clearTimeout(t); } } });
+  window.SpeechSynthesisUtterance = class { constructor(x) { this.text = x; } }; })();`;
+async function open({ w = 412, h = 915, voice = 700, settings = {} } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
+  await ctx.addInitScript(stub(voice));
+  await ctx.addInitScript(`localStorage.getItem('settings') || localStorage.setItem('settings', '${JSON.stringify({ picture: 'light', colors10: true, ...settings })}')`);
+  const p = await ctx.newPage(); await p.goto(URL_); await p.waitForSelector('body[data-ready]');
+  return { ctx, p };
+}
+// A bare stage on the page, without a game.
+const bare = (p, picture = 'light') => p.evaluate(async (pic) => { const app = document.getElementById('app'); app.innerHTML = ''; window.S = await import('./js/stage.js'); window.T = await import('./vendor/three.js'); window.st = S.openStage(app, pic); }, picture);
+const phase = (p, name, timeout = 40000) => p.waitForFunction((n) => document.getElementById('app').dataset.phase === n, name, { timeout, polling: 30 });
+const pairs = (log) => { const out = []; for (const e of log) e.on ? out.push({ ...e, len: null }) : (out.at(-1).len = e.t - out.at(-1).t); return out; };
+// Counts pixels of a screenshot that pass a test, given as source text over r, g, b.
+async function count(p, test, clip) {
+  const png = (await p.screenshot(clip ? { clip } : {})).toString('base64');
+  return p.evaluate(async ([b64, src]) => { const im = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob()), c = new OffscreenCanvas(im.width, im.height), g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, im.width, im.height).data, f = new Function('r', 'g', 'b', `return ${src}`); let n = 0; for (let i = 0; i < d.length; i += 4) if (f(d[i], d[i + 1], d[i + 2])) n++; return n; }, [png, test]);
+}
+const jobs = [];
+const check = (name, fn) => { if (!only || name.includes(only)) jobs.push([name, fn]); };
+async function runAll(width) { // software drawing is slow, so only a few at once
+  const left = [...jobs];
+  await Promise.all(Array.from({ length: width }, async () => { for (let j; (j = left.shift());) { const t = Date.now(); try { await j[1](); console.log('ok   ', j[0], `${((Date.now() - t) / 1000).toFixed(0)}s`); } catch (e) { failed++; console.log('FAIL ', j[0], '\n      ', e.message.split('\n').slice(0, 8).join('\n       ')); } } }));
+}
+
+const redBox = (p) => p.evaluate(() => { st.reset(); const m = new T.Mesh(new T.BoxGeometry(2, 2, 2), new T.MeshLambertMaterial({ color: '#ff0000' })); m.position.y = 1; st.scene.add(m); st.cut({ from: [0, 1, 10], at: [0, 1, 0], fit: [4, 4] }); });
+const RED = 'r > 120 && g < 80 && b < 80';
+check('stage: draws, fits upright and sideways', async () => {
+  const { ctx, p } = await open(); await bare(p); await redBox(p); await p.waitForTimeout(400);
+  const a = await count(p, RED); assert.ok(a > 8000, `red ${a}`);
+  await p.setViewportSize({ width: 915, height: 412 }); await p.waitForTimeout(500);
+  const px = await p.evaluate(() => [-1, 1].map((x) => st.project([x, 1, 1]))); assert.ok(px[0].x > 0 && px[1].x < 915); assert.ok(await count(p, RED) > 8000);
+  assert.deepEqual(await p.evaluate('errs'), []); await ctx.close();
+});
+check('stage: hidden stops drawing', async () => {
+  const { ctx, p } = await open(); await bare(p); await redBox(p);
+  const n = await p.evaluate(async () => { const c = await import('./js/clock.js'); let n = 0; st.onFrame(() => n++); await new Promise((r) => setTimeout(r, 400)); const a = n; c.hold('hidden', true); await new Promise((r) => setTimeout(r, 100)); const b = n; await new Promise((r) => setTimeout(r, 1000)); const d = n; c.hold('hidden', false); await new Promise((r) => setTimeout(r, 400)); return [a, d - b, n - d]; });
+  assert.ok(n[0] > 2); assert.equal(n[1], 0); assert.ok(n[2] > 2); await ctx.close();
+});
+check('stage: context lost and back', async () => {
+  const { ctx, p } = await open(); await bare(p); await redBox(p); await p.waitForTimeout(300);
+  await p.evaluate(() => { const x = document.querySelector('canvas.stage').getContext('webgl2').getExtension('WEBGL_lose_context'); x.loseContext(); setTimeout(() => x.restoreContext(), 500); });
+  await p.waitForTimeout(3000); assert.ok(await count(p, RED) > 8000); assert.deepEqual(await p.evaluate('errs'), []); await ctx.close();
+});
+check('stage: reset gives everything back', async () => {
+  const { ctx, p } = await open(); await bare(p);
+  const r = await p.evaluate(async () => { const nap = (n) => new Promise((r) => setTimeout(r, n)); const out = []; for (let i = 0; i < 4; i++) { st.reset(); for (let k = 0; k < 5; k++) st.scene.add(new T.Mesh(new T.SphereGeometry(1, 8, 8), new T.MeshLambertMaterial())); st.cut({ from: [0, 1, 10], at: [0, 1, 0], fit: [4, 4] }); await nap(300); out.push(st.stats().geometries); } return out; });
+  assert.equal(r[1], r[3], r.join()); await ctx.close();
+});
+
+//--- scenes
+
+await runAll(3);
+await browser.close(); server.kill(); console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0);

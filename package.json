@@ -1,2 +1,1 @@
-{ "name": "car-learning-app", "private": true, "type": "module",
-  "scripts": { "test": "node --test tests/unit.test.js", "e2e": "node tests/e2e.js" } }
+{"name":"car-learning-app","private":true,"type":"module","scripts":{"test":"node --test tests/unit.test.js","e2e":"node tests/e2e.js","e2e3d":"node tests/e2e3d.js","vendor":"esbuild tools/three-entry.js --bundle --minify --format=esm --legal-comments=inline --outfile=docs/vendor/three.js"},"devDependencies":{"esbuild":"^0.28.2","three":"^0.188.0"}}

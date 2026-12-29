@@ -7,6 +7,7 @@ import { trimRange, gainFor, levelOf, framesOf, balance, verdict, softCurve, SPE
 import { encodeBackup, decodeBackup } from '../docs/js/backup.js';
 import { Pit } from '../docs/js/balls.js';
 import { SONGS, SIXTEENTH, freq } from '../docs/js/music.js';
+import { governor, LEVELS } from '../docs/js/quality.js';
 import { makeSum } from '../docs/js/gate.js';
 import { readdirSync, readFileSync } from 'node:fs';
 
@@ -118,4 +119,11 @@ test('train ride swaps languages next time', () => {
 test('a single word takes turns with everything else', () => {
   const a = oneTurn(emptyTurns(), ['en', 'ko'], 'yay'), b = oneTurn(a.state, ['en', 'ko'], 'ball');
   assert.deepEqual([a.lang, b.lang], ['en', 'ko']); assert.equal(oneTurn(b.state, ['ko'], 'car').lang, 'ko');
+});
+test('picture steps down only when it keeps struggling, and never back up', () => {
+  const steps = [], g = governor(0, (l) => steps.push(l));
+  for (let i = 0; i < 300; i++) g.frame(16); g.frame(200); for (let i = 0; i < 300; i++) g.frame(16);
+  assert.deepEqual(steps, []);
+  for (let i = 0; i < 2000; i++) g.frame(40);
+  assert.deepEqual(steps, [1, 2, 3]); assert.equal(LEVELS.length, 4);
 });
