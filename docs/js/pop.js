@@ -13,7 +13,7 @@ export function start(root) {
   const pond = root.querySelector('.pond');
   const colors = COLORS.filter((c) => settings().on.includes(c.id));
   const balls = [];
-  let w = 0, h = 0, size = 0, saying = false, turn = 0;
+  let w = 0, h = 0, size = 0, saying = false, turn = 0, spoken = 0;
   const measure = () => { w = root.clientWidth; h = root.clientHeight; size = Math.max(96, Math.min(w, h) * 0.27); for (const b of balls) b.el.style.width = b.el.style.height = `${size}px`; };
   measure();
   const ro = new ResizeObserver(measure); ro.observe(root);
@@ -47,7 +47,8 @@ export function start(root) {
   async function name(id) { // a word that has started always finishes; pops meanwhile are just pops
     if (saying || talking) return;
     saying = true;
-    try { for (const lang of activeLangs()) { await say(id, lang, signal); await wait(250, signal); } }
+    const langs = activeLangs(); // with both languages on, spoken pops take turns: English, Korean, English...
+    try { await say(id, langs[spoken++ % langs.length], signal); await wait(250, signal); }
     catch (e) { if (!(e instanceof Stopped)) throw e; } finally { saying = false; }
   }
   function onTap(x, y) {

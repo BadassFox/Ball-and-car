@@ -106,7 +106,8 @@ check('pop: every quick tap pops, words never overlap or get cut', async () => {
     if (hit) popped++; await p.waitForTimeout(80);
   }
   assert.ok(popped > 15, `popped ${popped}`); await p.waitForTimeout(2500);
-  const said = pairs(await p.evaluate('log')); assert.ok(said.length >= 2);
+  const said = pairs(await p.evaluate('log')); assert.ok(said.length >= 3);
+  said.forEach((s, i) => assert.equal(s.lang, i % 2 ? 'ko' : 'en')); // one word a pop, taking turns
   said.forEach((s, i) => { assert.ok(s.len >= 690); if (i) assert.ok(s.t >= said[i - 1].t + said[i - 1].len); });
   assert.ok(await p.locator('.floater').count() >= 6); assert.deepEqual(await p.evaluate('errs'), []); await ctx.close();
 });

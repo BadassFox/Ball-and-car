@@ -1,5 +1,5 @@
 // Keeps a full copy on the device. Change VERSION with every release.
-const VERSION = 'v3';
+const VERSION = 'v4';
 const FILES = ['index.html', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable.png',
   'js/main.js', 'js/words.js', 'js/audio-math.js', 'js/backup.js', 'js/clock.js', 'js/store.js', 'js/sound.js', 'js/art.js', 'js/fx.js', 'js/balls.js', 'js/show.js', 'js/machine.js', 'js/garage.js', 'js/train.js', 'js/bigword.js', 'js/music.js', 'js/effects.js', 'js/pop.js', 'js/gate.js', 'js/grownup.js'];
 const NAME = `car-app-${VERSION}`;
