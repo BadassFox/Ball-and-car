@@ -7,9 +7,9 @@ export const GRAY = '#a9b0ba', INK = '#2a3347';
 const mats = new Map(), geos = new Map();
 export const mat = (color, extra) => { const k = color + JSON.stringify(extra || ''); if (!mats.has(k)) mats.set(k, new MeshStandardMaterial({ color, roughness: 0.42, ...extra })); return mats.get(k); };
 const geo = (k, make) => { if (!geos.has(k)) geos.set(k, make()); return geos.get(k); };
-const ball = (r) => geo(`s${r}`, () => new SphereGeometry(r, 18, 12)), rod = (a, b, h) => geo(`c${a},${b},${h}`, () => new CylinderGeometry(a, b, h, 20));
-const box = (w, h, d, r = 0.08) => geo(`b${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.01, h / 2.01, d / 2.01)));
-const cone = (r, h) => geo(`k${r},${h}`, () => new ConeGeometry(r, h, 20)), ring = (r, t) => geo(`t${r},${t}`, () => new TorusGeometry(r, t, 10, 28));
+const ball = (r) => geo(`s${r}`, () => (r < 0.12 ? new SphereGeometry(r, 8, 6) : r < 0.24 ? new SphereGeometry(r, 12, 8) : new SphereGeometry(r, 18, 12))), rod = (a, b, h) => geo(`c${a},${b},${h}`, () => new CylinderGeometry(a, b, h, 16));
+const box = (w, h, d, r = 0.08) => geo(`b${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, Math.max(w, h, d) > 1.4 && r > 0.1 ? 3 : 1, Math.min(r, w / 2.01, h / 2.01, d / 2.01)));
+const cone = (r, h) => geo(`k${r},${h}`, () => new ConeGeometry(r, h, 20)), ring = (r, t) => geo(`t${r},${t}`, () => new TorusGeometry(r, t, 6, 22));
 export function put(g, geometry, material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { const m = new Mesh(geometry, material); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = m.receiveShadow = true; g.add(m); return m; }
 const tube = (points, r) => new TubeGeometry(new CatmullRomCurve3(points.map((p) => new Vector3(...p))), 20, r, 10);
 const both = (f) => { f(1); f(-1); };
