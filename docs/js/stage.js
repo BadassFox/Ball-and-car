@@ -36,8 +36,9 @@ export function openStage(root, picture) {
     if (!w || (w === size.w && h === size.h)) return;
     Object.assign(size, { w, h, tall: h > w }); r.setSize(w, h, false); camera.aspect = w / h; if (view) place(view);
   }
+  const sized = (v) => (size.tall && v.tall ? { ...v, ...v.tall } : v); // a view can differ when the device is upright
   function place(v) { // back away until the whole area fits, whichever way the device is held
-    view = v;
+    view = v; v = sized(v);
     const at = V(v.at), dir = V(v.from).sub(at).normalize(), half = Math.tan((FOV * Math.PI) / 360);
     const d = Math.max(v.fit[1] / 2 / half, v.fit[0] / 2 / half / camera.aspect) * 1.1;
     camera.position.copy(at).addScaledVector(dir, d); camera.lookAt(at); camera.far = d * 4 + 60; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
@@ -50,8 +51,8 @@ export function openStage(root, picture) {
   function loop(now) {
     raf = requestAnimationFrame(loop);
     const ms = now - then; then = now; measure();
-    const dt = Math.min(0.05, ms / 1000); t += dt;
-    if (moving) { const m = moving; m.k = Math.min(1, m.k + (dt * 1000) / m.ms); const e = m.k * m.k * (3 - 2 * m.k); place({ from: mix(m.a.from, m.b.from, e), at: mix(m.a.at, m.b.at, e), fit: mix(m.a.fit, m.b.fit, e) }); if (m.k === 1) { moving = null; m.done(); } }
+    const dt = Math.min(0.1, ms / 1000); t += dt;
+    if (moving) { const m = moving; m.k = Math.min(1, m.k + (dt * 1000) / m.ms); const e = m.k * m.k * (3 - 2 * m.k), a = sized(m.a), b = sized(m.b); if (m.k === 1) { moving = null; place(m.b); m.done(); } else place({ from: mix(a.from, b.from, e), at: mix(a.at, b.at, e), fit: mix(a.fit, b.fit, e) }); }
     for (const f of [...fns]) f(dt, t);
     r.render(scene, camera); gov.frame(ms);
   }

@@ -1,16 +1,36 @@
 // Every character and thing in the 3D scenes, built from simple rounded shapes. All stand on y = 0 and face +x.
-import { Group, Mesh, SphereGeometry, BoxGeometry, CylinderGeometry, TorusGeometry, ConeGeometry, LatheGeometry, TubeGeometry, CatmullRomCurve3, Vector2, Vector3, Color, MeshStandardMaterial, RoundedBoxGeometry } from '../vendor/three.js';
+import { Group, Mesh, SphereGeometry, BoxGeometry, CylinderGeometry, TorusGeometry, ConeGeometry, LatheGeometry, TubeGeometry, CatmullRomCurve3, Vector2, Vector3, Color, MeshStandardMaterial, BufferGeometry, BufferAttribute, RoundedBoxGeometry } from '../vendor/three.js';
 import { COLORS } from './words.js';
 
 export const PALETTE = Object.fromEntries(COLORS.map((c) => [c.id, c.hex]));
 export const GRAY = '#a9b0ba', INK = '#2a3347';
-const mats = new Map(), geos = new Map();
-export const mat = (color, extra) => { const k = color + JSON.stringify(extra || ''); if (!mats.has(k)) mats.set(k, new MeshStandardMaterial({ color, roughness: 0.42, ...extra })); return mats.get(k); };
+const mats = new Map(), shared = new Set(), geos = new Map();
+export const mat = (color, extra) => { const k = color + JSON.stringify(extra || ''); if (!mats.has(k)) { const m = new MeshStandardMaterial({ color, roughness: 0.42, ...extra }); mats.set(k, m); shared.add(m); } return mats.get(k); };
 const geo = (k, make) => { if (!geos.has(k)) geos.set(k, make()); return geos.get(k); };
 const ball = (r) => geo(`s${r}`, () => (r < 0.12 ? new SphereGeometry(r, 8, 6) : r < 0.24 ? new SphereGeometry(r, 12, 8) : new SphereGeometry(r, 18, 12))), rod = (a, b, h) => geo(`c${a},${b},${h}`, () => new CylinderGeometry(a, b, h, 16));
 const box = (w, h, d, r = 0.08) => geo(`b${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, Math.max(w, h, d) > 1.4 && r > 0.1 ? 3 : 1, Math.min(r, w / 2.01, h / 2.01, d / 2.01)));
 const cone = (r, h) => geo(`k${r},${h}`, () => new ConeGeometry(r, h, 20)), ring = (r, t) => geo(`t${r},${t}`, () => new TorusGeometry(r, t, 6, 22));
 export function put(g, geometry, material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { const m = new Mesh(geometry, material); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = m.receiveShadow = true; g.add(m); return m; }
+// Joins every fixed part of a group into a few meshes, so a scene full of models stays quick to draw.
+const painted = new MeshStandardMaterial({ vertexColors: true, roughness: 0.42 });
+export function bake(g, keep = []) {
+  const lots = new Map(); g.updateMatrixWorld(true); const back = g.matrixWorld.clone().invert();
+  const walk = (o) => { for (const c of [...o.children]) { if (keep.includes(c)) continue; if (!c.isMesh) { walk(c); continue; } const m = c.material, k = shared.has(m) ? painted : m; if (!lots.has(k)) lots.set(k, []); lots.get(k).push(c); } };
+  walk(g);
+  for (const [m, list] of lots) {
+    if (m !== painted && list.length === 1) continue;
+    const pos = [], nor = [], col = [], idx = [];
+    for (const o of list) {
+      const from = pos.length / 3, a = o.geometry.attributes, mx = back.clone().multiply(o.matrixWorld), v = new Vector3(), n = a.position.count, i = o.geometry.index;
+      for (let k = 0; k < n; k++) { v.fromBufferAttribute(a.position, k).applyMatrix4(mx); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(a.normal, k).transformDirection(mx); nor.push(v.x, v.y, v.z); if (m === painted) col.push(o.material.color.r, o.material.color.g, o.material.color.b); }
+      if (i) for (let k = 0; k < i.count; k++) idx.push(from + i.getX(k)); else for (let k = 0; k < n; k++) idx.push(from + k);
+      o.parent.remove(o);
+    }
+    const b = new BufferGeometry(); b.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); b.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); if (m === painted) b.setAttribute('color', new BufferAttribute(new Float32Array(col), 3)); b.setIndex(idx);
+    const j = new Mesh(b, m); j.castShadow = !m.transparent; j.receiveShadow = true; g.add(j);
+  }
+  return g;
+}
 const tube = (points, r) => new TubeGeometry(new CatmullRomCurve3(points.map((p) => new Vector3(...p))), 20, r, 10);
 const both = (f) => { f(1); f(-1); };
 
@@ -20,7 +40,7 @@ function wheels(g, xs, z, r, hub = '#ffd21f') {
   for (const x of xs) both((s) => {
     const w = new Group(); w.position.set(x, r, s * z);
     put(w, rod(r, r, 0.34), mat(INK, { roughness: 0.8 }), 0, 0, 0, Math.PI / 2); put(w, rod(r * 0.55, r * 0.55, 0.37), mat(hub), 0, 0, 0, Math.PI / 2); put(w, box(r * 0.9, 0.09, 0.39, 0.02), mat('#ffffff')); put(w, box(0.09, r * 0.9, 0.39, 0.02), mat('#ffffff'));
-    w.userData.r = r; g.add(w); all.push(w);
+    bake(w); w.userData.r = r; g.add(w); all.push(w);
   });
   return all;
 }
@@ -51,6 +71,7 @@ export function vehicle(stage, kind) {
   }
   const nose = [1.14, 1.36, 1.24, 0.84, 1.36][kind], low = kind === 3 ? 0.98 : 0.82;
   if (kind !== 3) { both((s) => put(g, ball(0.12), lamp, nose, low, s * 0.4)); put(g, box(0.16, 0.18, 1.24, 0.07), mat('#e8edf5'), nose, 0.52, 0); } else both((s) => put(g, ball(0.11), lamp, nose, low, s * 0.42));
+  bake(g, turning);
   const out = new Color(); let flashing = null;
   return Object.assign(root, {
     kind, body,
@@ -70,7 +91,7 @@ export function cart(stage) { // the ball machine: a purple cart with a glass ho
   const spout = new Group(); spout.position.set(0.85, 1.05, 0); spout.rotation.z = -0.75; put(spout, rod(0.24, 0.2, 0.9), mat('#ff8a1a'), 0, 0.42, 0); put(spout, rod(0.34, 0.26, 0.24), mat('#ef6a00'), 0, 0.9, 0); g.add(spout);
   put(g, tube([[-0.9, 0.9, 0], [-1.35, 1.25, 0], [-1.45, 1.9, 0]], 0.08), mat('#1f7cf2')); put(g, box(0.12, 0.12, 0.8, 0.05), mat('#1f7cf2'), -1.45, 1.92, 0); eyes(g, 1.0, 0.95, 0, 0.17, 0.3);
   const turning = wheels(g, [0.6, -0.6], 0.72, 0.42, '#ff8a1a');
-  root.updateMatrixWorld(true);
+  bake(spout); bake(g, [...turning, spout]);
   return Object.assign(root, {
     muzzle() { root.updateWorldMatrix(true, true); return spout.localToWorld(new Vector3(0, 1.1, 0)); },
     roll(d) { for (const w of turning) w.rotation.z -= d / w.userData.r; },
@@ -96,7 +117,7 @@ function earsRound(g, c, r) { both((s) => { put(g, ball(r), c, -0.02, 0.36, s * 
 export function pin(stage, id) {
   const root = new Group(), g = new Group(), head = new Group(), hex = id === 'white' ? '#f6f6f1' : PALETTE[id], c = mat(hex), d = mat(`#${new Color(hex).lerp(new Color(id === 'black' ? '#ffffff' : '#000000'), 0.28).getHexString()}`);
   put(g, geo('pin', () => new LatheGeometry([[0, 0], [0.3, 0], [0.34, 0.1], [0.4, 0.45], [0.36, 0.85], [0.22, 1.25], [0.17, 1.5], [0.15, 1.6], [0, 1.6]].map(([x, y]) => new Vector2(x, y)), 24)), c); for (const [y, r] of [[1.05, 0.31], [1.2, 0.255]]) put(g, ring(r, 0.035), mat(id === 'white' ? '#c9ced8' : '#ffffff'), 0, y, 0, Math.PI / 2);
-  head.position.y = id === 'yellow' ? 2.0 : 1.82; HEADS[id](head, c, d); eyes(head, head.eyeX ?? 0.31, head.eyeY ?? 0.13, 0, 0.095, 0.15); g.add(head); root.add(g);
+  bake(g); head.position.y = id === 'yellow' ? 2.0 : 1.82; HEADS[id](head, c, d); eyes(head, head.eyeX ?? 0.31, head.eyeY ?? 0.13, 0, 0.095, 0.15); bake(head); g.add(head); root.add(g);
   return Object.assign(root, { colorId: id, head, wiggle() { stage.tween(1100, (k) => { const s = Math.sin(k * Math.PI); g.rotation.x = Math.sin(k * Math.PI * 8) * 0.2 * s; g.scale.set(1 - s * 0.05, 1 + Math.abs(Math.sin(k * Math.PI * 5)) * 0.14 * s, 1 - s * 0.05); head.rotation.x = Math.sin(k * Math.PI * 6) * 0.18 * s; }); } });
 }
 
@@ -107,15 +128,16 @@ export function engine(stage, style = 0) {
   put(g, box(0.95, 1.4, 1.15, 0.12), mat(b), -0.8, 1.35, 0); put(g, box(1.2, 0.16, 1.35, 0.08), mat(a), -0.8, 2.1, 0); both((s) => put(g, box(0.5, 0.5, 0.05, 0.06), mat('#dff3ff'), -0.8, 1.6, s * 0.57));
   put(g, geo('funnel', () => new CylinderGeometry(0.34, 0.16, 0.6, 20)), mat(c), 0.82, 1.9, 0); put(g, rod(0.36, 0.36, 0.12), mat(b), 0.82, 2.22, 0); put(g, ball(0.22), mat(c), 0.2, 1.68, 0); put(g, geo('plow', () => { const p = new CylinderGeometry(0.3, 0.55, 0.42, 4); p.rotateY(Math.PI / 4); return p; }), mat(c), 1.3, 0.25, 0);
   eyes(g, 1.26, 1.25, 0, 0.17, 0.22); const w = wheels(g, [0.95, 0.2], 0.56, 0.32, d).concat(wheels(g, [-0.8], 0.56, 0.44, d));
-  root.position.y = 0; root.userData.top = new Vector3(0.82, 2.4, 0);
+  bake(g, w); root.userData.top = new Vector3(0.82, 2.4, 0);
   return Object.assign(root, { roll(m) { for (const x of w) x.rotation.z -= m / x.userData.r; }, hop() { stage.tween(320, (k) => { g.position.y = Math.sin(k * Math.PI) * 0.22; }); } });
 }
 export function wagon(stage, style = 0) {
   const root = new Group(), [a, b, , d] = TRAIN[style];
   put(root, box(2.3, 0.24, 1.2, 0.08), mat(style ? a : '#ff8a1a'), 0, 0.66, 0); put(root, box(0.6, 0.1, 0.16, 0.03), mat(INK), 1.35, 0.6, 0); const w = wheels(root, [0.65, -0.65], 0.56, 0.32, style ? d : b);
+  bake(root, w);
   return Object.assign(root, { DECK: 0.78, roll(m) { for (const x of w) x.rotation.z -= m / x.userData.r; } });
 }
-export function tree() { const g = new Group(); put(g, rod(0.13, 0.18, 0.7), mat('#8a5a35'), 0, 0.35, 0); for (let i = 0; i < 3; i++) put(g, cone(1 - i * 0.24, 1.15), mat(['#2f9a4d', '#38ab58', '#46bd66'][i]), 0, 1.1 + i * 0.62, 0); return g; }
+export function tree() { const g = new Group(); put(g, rod(0.13, 0.18, 0.7), mat('#8a5a35'), 0, 0.35, 0); for (let i = 0; i < 3; i++) put(g, cone(1 - i * 0.24, 1.15), mat(['#2f9a4d', '#38ab58', '#46bd66'][i]), 0, 1.1 + i * 0.62, 0); return bake(g); }
 export function house(id) { // a colored house: doorway facing +x, balls in a glass chimney with a spout over the door
   const g = new Group(), hex = id === 'white' ? '#f6f6f1' : PALETTE[id], c = mat(hex), d = mat(`#${new Color(hex).lerp(new Color(id === 'black' ? '#ffffff' : '#000000'), 0.2).getHexString()}`), wall = mat('#fbf4e6');
   both((s) => put(g, box(2.4, 2.3, 0.5, 0.06), wall, 0, 1.15, s * 1.25)); put(g, box(0.2, 2.3, 2.6, 0.04), wall, -1.1, 1.15, 0); put(g, box(2.4, 0.4, 2.9, 0.06), wall, 0, 2.3, 0);
@@ -123,6 +145,6 @@ export function house(id) { // a colored house: doorway facing +x, balls in a gl
   put(g, geo('chimney', () => new CylinderGeometry(0.72, 0.72, 0.8, 24, 1, true)), new MeshStandardMaterial({ color: '#dff1ff', transparent: true, opacity: 0.4, side: 2 }), 0, 3.75, 0); put(g, ring(0.72, 0.07), d, 0, 4.15, 0, Math.PI / 2); put(g, ring(0.72, 0.07), d, 0, 3.38, 0, Math.PI / 2);
   const stock = new Group(); for (let i = 0; i < 26; i++) { const a = i * 2.4, r = (i % 13) < 9 ? 0.5 : 0.2; put(stock, ball(0.19), mat(hex, { roughness: 0.28 }), Math.cos(a) * r, 3.55 + Math.floor(i / 13) * 0.34, Math.sin(a) * r); } g.add(stock);
   put(g, tube([[0.6, 3.5, 0], [1.3, 3.45, 0], [1.7, 3.1, 0]], 0.26), d); eyes(g, 1.36, 2.5, 0, 0.17, 0.26);
-  const door = put(g, box(0.1, 1.95, 1.8, 0.05), d, 1.1, 0.99, 0); const mouth = new Vector3(1.75, 2.95, 0);
+  const door = put(g, box(0.1, 1.95, 1.8, 0.05), d, 1.1, 0.99, 0); bake(stock); bake(g, [door, stock]); const mouth = new Vector3(1.75, 2.95, 0);
   return Object.assign(g, { door, stock, mouth, colorId: id });
 }

@@ -105,7 +105,42 @@ check('models: all render', async () => {
   assert.deepEqual(await p.evaluate('errs'), []); await ctx.close();
 });
 
+// Starts one scene by itself on a bare stage; errors land in window.errs, the end in window.ended.
+async function scene(name, o = {}) {
+  const { ctx, p } = await open(o); await bare(p, o.pic);
+  await p.evaluate(async (n) => { const m = await import(`./js/scenes/${n}.js`), { Stopped } = await import('./js/clock.js'), root = document.getElementById('app'); root.dataset.scene = n; window.stop = new AbortController(); window.io = { root, onTap() {}, kind: '3d' }; root.addEventListener('pointerdown', (e) => io.onTap(e.clientX, e.clientY)); m.run(st, stop.signal, io).then(() => { window.ended = true; }, (e) => { if (!(e instanceof Stopped)) errs.push(String(e.stack)); }); }, name);
+  return { ctx, p };
+}
+const tap = (p, x, y) => p.evaluate(([x, y]) => document.getElementById('app').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: x, clientY: y })), [x, y]);
+const mash = (p) => p.evaluate(() => { let i = 0; window.masher = setInterval(() => { i++; document.getElementById('app').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: innerWidth * (0.08 + ((i * 37) % 85) / 100), clientY: innerHeight * (0.08 + ((i * 53) % 85) / 100) })); }, 100); });
+// The shared promises: phases in order, the word on time, one saying per naming, nothing cut short by wild tapping.
+function contract(name, { phases, late, says, before = 0, colors = ['red', 'blue'], timeout = 60000 }) {
+  check(`${name}: phases, timing and words`, async () => {
+    const { ctx, p } = await scene(name, { settings: { on: colors } });
+    for (const n of phases) { await phase(p, n, timeout); await p.waitForTimeout(n === 'word' ? 700 : 900); await p.screenshot({ path: `/tmp/shots/${name}-${n}.png` }); }
+    await p.waitForFunction(() => window.ended, null, { timeout }); const r = await p.evaluate(() => ({ ph, log, errs })); assert.deepEqual(r.errs, []);
+    const names = r.ph.map((x) => x.n), one = names.slice(0, names.lastIndexOf('gone') + 1); assert.deepEqual(names.filter((n) => phases.includes(n)).slice(0, phases.length), phases, one.join());
+    const t = r.ph.find((x) => x.n === 'word').t - r.ph[0].t; assert.ok(t > late * 850 && t < late * 1150, `word after ${t}`);
+    assert.equal(r.log.filter((e) => e.on && colors.includes(e.id)).length, says * colors.length); await ctx.close();
+  });
+  check(`${name}: wild tapping cuts no word`, async () => {
+    const { ctx, p } = await scene(name, { w: 915, h: 412, settings: { on: colors } }); await mash(p);
+    for (const n of phases) { await p.waitForFunction((n) => ph.some((x) => x.n === n), n, { timeout, polling: 30 }); await p.waitForTimeout(500); await p.screenshot({ path: `/tmp/shots/${name}-${n}-wide.png` }); }
+    await p.waitForFunction(() => window.ended, null, { timeout }); const r = await p.evaluate(() => ({ log, errs })); assert.deepEqual(r.errs, []);
+    const w = pairs(r.log); assert.equal(w.filter((e) => colors.includes(e.id)).length, says * colors.length); for (const [i, e] of w.entries()) { assert.ok(e.len >= 690, `${e.id} ${e.len}`); if (i) assert.ok(e.t >= w[i - 1].t + w[i - 1].len - 1, 'overlap'); }
+    await ctx.close();
+  });
+}
+
 //--- scenes
+contract('machine', { phases: ['enter', 'load', 'hush', 'flood', 'word', 'turn', 'gone'], late: 20, says: 1 });
+check('machine: the tube is full at once and taps hurry it', async () => {
+  const { ctx, p } = await scene('machine', { settings: { on: ['red', 'blue'] } }); await p.waitForTimeout(700); await p.screenshot({ path: '/tmp/shots/machine-start.png' });
+  assert.ok(await p.evaluate(() => st.scene.getObjectByName('tube').userData.balls >= 80)); const id = await p.evaluate(() => document.getElementById('app').dataset.word); assert.ok(await count(p, id === 'red' ? 'r > 150 && g < 100 && b < 110' : 'b > 150 && r < 110') > 1500);
+  await phase(p, 'load'); for (let i = 0; i < 20; i++) { await tap(p, 200, 500); await p.waitForTimeout(50); } await phase(p, 'flood');
+  const d = await p.evaluate(() => ph.find((x) => x.n === 'flood').t - ph.find((x) => x.n === 'load').t); assert.ok(d < 7000, `${d}`); await ctx.close();
+});
+//--- end of scenes
 
 await runAll(3);
 await browser.close(); server.kill(); console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0);
