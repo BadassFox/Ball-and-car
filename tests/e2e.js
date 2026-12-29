@@ -134,6 +134,30 @@ check('voices: record, survive a reload, get used, save and load', async () => {
   await ctx.close();
 });
 await Promise.all(jobs); // the last one switches the server off
+for (const game of ['machine', 'garage', 'train', 'pop']) check(`music: ${game} is heard from the first second and hushed under words`, async () => {
+  const { ctx, p } = await open({ lang: 'en' });
+  await p.evaluate(() => { // listen in on whatever reaches the speaker
+    const con = AudioNode.prototype.connect; let an; window.lv = [];
+    AudioNode.prototype.connect = function (to, ...a) { if (to instanceof AudioDestinationNode) { if (!an) { an = this.context.createAnalyser(); an.fftSize = 2048; const b = new Float32Array(2048); setInterval(() => { an.getFloatTimeDomainData(b); lv.push([!!window.talkingNow, Math.sqrt(b.reduce((s, x) => s + x * x, 0) / 2048), performance.now()]); }, 40); } con.call(this, an); } return con.call(this, to, ...a); };
+    let since = 0; document.addEventListener('say', (e) => { since = performance.now(); window.talkingNow = false; clearTimeout(window.tk); if (e.detail.on) window.tk = setTimeout(() => { window.talkingNow = true; }, 350); });
+  });
+  await p.tap(`[data-go=${game}]`); await p.waitForTimeout(2500);
+  if (game === 'pop') for (let i = 0; i < 12; i++) { await p.touchscreen.tap(60 + (i % 4) * 90, 200 + i * 45); await p.waitForTimeout(150); }
+  await p.waitForFunction(() => lv.filter((x) => x[0]).length > 5, null, { timeout: 30000 });
+  const r = await p.evaluate(() => { const m = (l) => Math.sqrt(l.reduce((s, x) => s + x[1] ** 2, 0) / l.length); return { open: m(lv.filter((x) => !x[0])), under: m(lv.filter((x) => x[0])) }; });
+  console.log('     ', game, JSON.stringify(r)); assert.ok(r.open > 0.06, 'too quiet'); assert.ok(r.under < r.open * 0.4, 'not hushed'); assert.deepEqual(await p.evaluate('errs'), []); await ctx.close();
+});
+check('sound: both voices can be compared and set', async () => {
+  const { ctx, p } = await open({ lang: 'ko' });
+  await p.evaluate(async () => { window.__m = await import('./js/sound.js'); });
+  await enter(p); await p.click('#match'); await p.waitForSelector('text=Record at least one word first');
+  await p.click('#r-rec'); await p.waitForTimeout(1300); await p.click('#r-rec'); await p.waitForSelector('text=1 of 20 recorded');
+  await p.evaluate('window.spoken = []'); await p.click('#ab'); await p.waitForSelector('text=Your recording'); assert.deepEqual(await p.evaluate('spoken'), ['빨간색']); await p.waitForFunction(() => !document.querySelector('#ab').disabled);
+  await p.click('#match'); await p.waitForFunction(() => /Matched|could not hear/.test(document.querySelector('#match-msg').textContent), null, { timeout: 15000 });
+  await p.fill('#bal', '10'); await p.waitForFunction(() => JSON.parse(localStorage.getItem('settings')).balance === 10);
+  await p.locator('#match').scrollIntoViewIfNeeded(); await p.screenshot({ path: '/tmp/shots/match-p.png' });
+  await p.click('#music [data-v=soft]'); assert.deepEqual(await p.evaluate('errs'), []); await ctx.close();
+});
 check('offline: works after a reload with the network off', async () => {
   const { ctx, p } = await open({ lang: 'en' });
   await p.waitForFunction(() => navigator.serviceWorker.controller); await p.waitForTimeout(500);

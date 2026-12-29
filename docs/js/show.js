@@ -15,7 +15,7 @@ export function start(root, which) {
       const [name, scene] = ORDER[i % ORDER.length], one = new AbortController();
       const end = () => one.abort(); all.signal.addEventListener('abort', end);
       root.dataset.scene = name;
-      try { await scene.run(root, one.signal, io); root.dataset.phase = 'cheer'; play('cheer'); for (const l of activeLangs()) await say('yay', l, one.signal); await wait(400, one.signal); }
+      try { await scene.run(root, one.signal, io); root.dataset.phase = 'cheer'; play('cheer'); await wait(900, one.signal); for (const l of activeLangs()) await say('yay', l, one.signal); await wait(900, one.signal); }
       finally { all.signal.removeEventListener('abort', end); one.abort(); }
     }
   })().catch((e) => { if (!(e instanceof Stopped)) throw e; });

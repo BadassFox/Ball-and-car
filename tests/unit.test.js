@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WORDS, NUMBERS, round, langsFor } from '../docs/js/words.js';
-import { trimRange, gainFor } from '../docs/js/audio-math.js';
+import { trimRange, gainFor, levelOf, framesOf, balance, verdict, softCurve, SPEECH } from '../docs/js/audio-math.js';
 import { encodeBackup, decodeBackup } from '../docs/js/backup.js';
 import { Pit } from '../docs/js/balls.js';
+import { SONGS, SIXTEENTH, freq } from '../docs/js/music.js';
 import { makeSum } from '../docs/js/gate.js';
 import { readdirSync, readFileSync } from 'node:fs';
 
@@ -41,10 +42,18 @@ test('trim keeps the speech, drops the silence', () => {
   assert.ok(Math.abs(r.start - 0.32) < 1e-6 && Math.abs(r.end - 0.68) < 1e-6);
   assert.equal(trimRange(new Float32Array(100), 1000), null);
 });
-test('quiet recordings are lifted, within a limit', () => {
-  assert.ok(Math.abs(gainFor([0.4, -0.2]) - 2.125) < 1e-6);
-  assert.equal(gainFor([0.001]), 6);
-  assert.equal(gainFor([0, 0]), 1);
+const talk = (vol, spike = 0) => Float32Array.from({ length: 16000 }, (_, i) => (i > 4000 && i < 11000 ? vol * Math.sin(i * 0.2) : 0.0004 * Math.sin(i)) + (i === 2000 ? spike : 0));
+test('recordings made near, far, or with a click in them all end up equally loud', () => {
+  for (const s of [talk(0.8), talk(0.05), talk(0.2), talk(0.2, 0.95)]) { const out = levelOf(framesOf(s, 16000)) * gainFor(s, 16000); assert.ok(Math.abs(out / SPEECH - 1) < 0.1, `${out}`); }
+  assert.equal(gainFor(new Float32Array(16000), 16000), 1);
+});
+test('balance moves the recordings first, then the built-in voice, by the right amount', () => {
+  for (const db of [-15, -6, 0, 5, 12, 18]) { const b = balance(db); assert.ok(Math.abs(20 * Math.log10(b.rec / b.tts) - db) < 1e-6); assert.ok(b.tts <= 1 && b.rec <= 2); }
+  const c = softCurve(); assert.ok(Math.max(...c) < 1 && Math.abs(c[1024 + 128] - 0.5) < 0.01);
+});
+test('listening finds the difference between the voices, or says it cannot tell', () => {
+  assert.ok(Math.abs(verdict(0.001, { builtin: [0.1, 0.1], recorded: [0.05, 0.05] }) - 6.02) < 0.05);
+  assert.equal(verdict(0.05, { builtin: [0.06], recorded: [0.06] }), null);
 });
 test('backup round trip', async () => {
   const bytes = Uint8Array.from({ length: 20000 }, (_, i) => i % 256);
@@ -63,4 +72,12 @@ test('offline list names every app file', () => {
   const sw = readFileSync('docs/sw.js', 'utf8');
   for (const f of readdirSync('docs', { recursive: true, withFileTypes: true }).filter((d) => d.isFile() && !['sw.js', '.nojekyll'].includes(d.name)))
     assert.ok(sw.includes(`'${(f.parentPath + '/' + f.name).replace('docs/', '')}'`), f.name);
+});
+test('every song is whole: four bars a part, all notes and chords playable, 120 beats a minute', () => {
+  assert.equal(SIXTEENTH * 4, 0.5);
+  for (const [name, song] of Object.entries(SONGS)) for (const k of song.order) {
+    const p = song.parts[k]; assert.equal(p.chords.length, 4, name); assert.equal(p.tune.length, 32, `${name} ${k}`);
+    for (const n of p.tune) if (n !== '.') assert.ok(freq(n) > 200 && freq(n) < 1800, n);
+  }
+  assert.ok(Math.abs(freq('A4') - 440) < 1e-9 && Math.abs(freq('Bb4') - 466.16) < 0.01);
 });

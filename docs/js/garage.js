@@ -2,7 +2,7 @@
 import { round } from './words.js';
 import { settings } from './store.js';
 import { wait } from './clock.js';
-import { play, say, activeLangs } from './sound.js';
+import { play, playFunny, say, startMusic, setMusic, activeLangs } from './sound.js';
 import { VEHICLES } from './art.js';
 import { runPit } from './balls.js';
 import { bigWord, pace } from './bigword.js';
@@ -32,32 +32,33 @@ export async function run(root, signal, io) {
     if (root.dataset.phase === 'load') { burst(x, y, color.hex); drop(7); return play('pop'); }
     burst(x, y);
     const b = root.getBoundingClientRect(), n = pit.kick(x - b.left, y - b.top, Math.min(W, H) * 0.3, R * 65);
-    hop(); play(taps % 2 || !n ? 'honk' : 'boing');
+    hop(); if (taps % 3 === 1 || !n) play(taps % 2 ? 'honk' : 'awooga'); else playFunny();
   };
 
+  startMusic('garage');
   let first = true;
   for (color of round(settings().on, io.last)) {
     const make = VEHICLES[model++ % VEHICLES.length];
     root.dataset.word = color.id;
-    ride.innerHTML = make(null); ride.className = 'ride in'; set('enter'); play('roll');
+    ride.innerHTML = make(null); ride.className = 'ride in'; set('enter'); play('motor'); setMusic(2, 0.8);
     if (first) { first = false; if (make === VEHICLES[0]) for (const l of activeLangs()) await say('car', l, signal); }
     await wait(pace(1900), signal);
-    ride.className = 'ride'; glass.className = 'glass down'; play('boing'); hop();
+    ride.className = 'ride'; glass.className = 'glass down'; play('slideDown'); hop();
     await wait(700, signal);
     boxed = true; fit(pit); set('load');
     const step = Math.max(1, full() / (pace(6500) / 100)); let owed = 0;
-    while (pit.items.length < full()) { owed += step; drop(Math.floor(owed)); owed %= 1; if (Math.random() < 0.45) play('plop'); await wait(100, signal); }
+    while (pit.items.length < full()) { owed += step; drop(Math.floor(owed)); owed %= 1; setMusic(1 + Math.floor((pit.items.length / full()) * 3.99)); play(Math.random() < 0.6 ? 'tick' : 'plop'); await wait(100, signal); }
     await wait(pace(1100), signal);
     ride.innerHTML = make(color.id);
     set('shake'); play('roll');
     glass.animate([{ translate: '0 0' }, { translate: '-6px 0' }, { translate: '6px 0' }, { translate: '0 0' }], { duration: 150, iterations: 5 });
     await wait(750, signal);
-    set('flood'); boxed = false; fit(pit); glass.className = 'glass'; ride.className = 'ride front'; play('whoosh');
+    set('flood'); boxed = false; fit(pit); glass.className = 'glass'; ride.className = 'ride front'; play('whoosh'); setMusic(4);
     for (const o of pit.items) o.px = o.x - (o.x - W / 2) * 0.03;
     await wait(500, signal); hop(); play('honk');
     await wait(pace(900), signal);
     await bigWord(root, color.id, signal, set);
-    set('clear'); ride.className = 'ride front away'; pit.floor = false; play('honk');
+    set('clear'); ride.className = 'ride front away'; pit.floor = false; play('honk'); play('motor');
     io.last = color.id;
     await wait(1000, signal);
     pit.items.length = 0;

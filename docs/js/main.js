@@ -1,6 +1,6 @@
 import { openStore } from './store.js';
 import { hold } from './clock.js';
-import { unlock, suspend, resume, play } from './sound.js';
+import { unlock, suspend, resume, play, stopMusic } from './sound.js';
 import { ball, car, machine, engine, scenery, lock } from './art.js';
 import { burst } from './fx.js';
 import { askSum } from './gate.js';
@@ -13,7 +13,7 @@ corner.insertAdjacentHTML('beforeend', lock);
 let game = null, stopRec = null;
 
 function home() {
-  game?.stop(); game = null;
+  game?.stop(); game = null; stopMusic();
   document.body.dataset.screen = 'home';
   delete app.dataset.phase; delete app.dataset.word;
   app.innerHTML = `${scenery()}<div class="menu">${[['machine', machine()], ['garage', car('red')], ['train', engine()], ['pop', ball('blue')]].map(([k, pic]) => `<div class="pick" data-go="${k}">${pic}</div>`).join('')}</div><p class="hint">Grown-ups: hold the lock for 3 seconds</p>`;

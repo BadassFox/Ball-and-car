@@ -1,7 +1,7 @@
 import { WORDS, COLORS, SHAPES, LANGS, langsFor } from './words.js';
 import { settings, save, PACE, recordings, recordingsPersist, putRecording, deleteRecording } from './store.js';
 import { recKey, encodeBackup, decodeBackup } from './backup.js';
-import { say, voiceFor, unlock } from './sound.js';
+import { say, voiceFor, unlock, setMusic, compareVoices } from './sound.js';
 import { ball, shape, car } from './art.js';
 
 const picture = (w) => (w.kind === 'color' ? ball(w.id) : w.kind === 'shape' ? shape(w.id) : w.id === 'ball' ? ball('red') : w.id === 'car' ? car('blue') : w.n ? `<b class="yay">${w.n}</b>` : '<b class="yay">🎉</b>');
@@ -16,8 +16,11 @@ export function openPanel(host, close) {
   host.innerHTML = `<div class="panel"><header><h1>Grown-up settings</h1><button id="resume" class="main">Keep playing</button><button id="home">Start screen</button></header>
   <section id="s-install" hidden><h2>Put it on the home screen</h2><p>It then opens full screen, like any other app.</p><button id="install">Add to home screen</button></section>
   <section><h2>Language</h2><div class="seg" id="lang"></div></section>
+  <section><h2>Music</h2><p>It always drops down while a word is being said.</p><div class="seg" id="music"></div></section>
   <section><h2>Pace</h2><p>Normal follows the timing of toy-ball color videos. Tapping speeds up the loading.</p><div class="seg" id="pace"></div></section>
-  <section><h2>Your voices</h2><p>Record each word so he hears your family. The device's built-in voice says any word you skip. Recordings never leave this device.</p><div id="rec"></div></section>
+  <section><h2>Your voices</h2><p>Record each word so he hears your family. The device's built-in voice says any word you skip. Recordings never leave this device.</p><div id="rec"></div>
+  <h3>Match the two voices</h3><p>All recordings already play at one even loudness, old ones too. This sets them against the built-in voice.</p><button id="match" class="main">Match automatically</button><p class="msg" id="match-msg" role="status"></p>
+  <label for="bal">Or set it by ear</label><input id="bal" type="range" min="-15" max="18" step="1"><div class="ends"><span>Recordings quieter</span><span>Recordings louder</span></div><button id="ab">Hear both</button></section>
   <section><h2>Colors and shapes</h2><p>Turn off any he isn't ready for. At least two colors stay on.</p><div id="words"></div></section>
   <section><h2>Ready for the car?</h2><ul id="ready"></ul><button id="check">Check again</button></section>
   <section><h2>Stop him swiping out</h2><p>Android can pin this app to the screen.</p><p><b>Once:</b></p><ol><li>Search your device's Settings for “pin” and turn on app pinning.</li><li>If you see an option to ask for your PIN before unpinning, turn it on.</li><li>Search Settings for “navigation” and choose the three-button bar. With swipe navigation, swiping up and holding unpins the app.</li></ol><p><b>Each trip:</b></p><ol><li>Open this app, then tap the recent apps button.</li><li>Tap this app's icon above its picture and choose Pin.</li><li>To unpin, hold Back and Recent apps together.</li></ol></section></div>`;
@@ -26,9 +29,30 @@ export function openPanel(host, close) {
   $('#home').onclick = () => { stopRec(); close(true); };
   if (installEvent && !installed()) { $('#s-install').hidden = false; $('#install').onclick = async () => { installEvent.prompt(); await installEvent.userChoice; $('#s-install').hidden = true; installEvent = null; }; }
 
+  const bal = $('#bal'), say2 = (t) => { $('#match-msg').textContent = t; };
+  bal.value = settings().balance; bal.oninput = () => save({ balance: +bal.value });
+  const both = () => list().filter((x) => recordings.has(x.key) && voiceFor(x.lang)).map((x) => ({ id: x.w.id, lang: x.lang }));
+  const matching = async (fn) => {
+    if (busy || rec) return;
+    if (!both().length) return say2('Record at least one word first, in a language this device has a voice for.');
+    busy = true; $('#match').disabled = $('#ab').disabled = true;
+    try { await fn(); } catch { say2('That did not work. Check that the microphone is allowed, or set it by ear below.'); }
+    busy = false; if ($('#match')) $('#match').disabled = $('#ab').disabled = false;
+  };
+  $('#match').onclick = () => matching(async () => {
+    say2('Listening. Keep quiet for a few seconds, with the volume up and nothing plugged in.');
+    const all = both(), words = [...all].sort((a, b) => b.id.length - a.id.length).slice(0, 3), off = await compareVoices(words);
+    if (off === null) return say2('I could not hear the voices clearly. Turn the volume up, find a quieter spot and try again.');
+    save({ balance: Math.max(-15, Math.min(18, Math.round(settings().balance + off))) }); bal.value = settings().balance;
+    say2('Matched. Tap Hear both to check.');
+  });
+  $('#ab').onclick = () => matching(async () => { unlock(); const { id, lang } = both()[0]; say2('Built-in voice'); await say(id, lang, undefined, 'builtin'); say2('Your recording'); await say(id, lang); say2(''); });
+
   const drawLang = () => { $('#lang').innerHTML = [['en', 'English'], ['ko', '한국어'], ['both', 'Both']].map(([v, t]) => `<button data-v="${v}" aria-pressed="${settings().lang === v}">${t}</button>`).join(''); };
   $('#lang').onclick = (e) => { const v = e.target.dataset?.v; if (!v) return; stopRec(); save({ lang: v }); at = 0; msg = ''; drawLang(); drawRec(); check(); };
 
+  const drawMusic = () => { $('#music').innerHTML = [['off', 'Off'], ['soft', 'Soft'], ['full', 'Full']].map(([v, t]) => `<button data-v="${v}" aria-pressed="${settings().music === v}">${t}</button>`).join(''); };
+  $('#music').onclick = (e) => { const v = e.target.dataset?.v; if (v) { save({ music: v }); setMusic(4); drawMusic(); } };
   const drawPace = () => { $('#pace').innerHTML = Object.keys(PACE).map((v) => `<button data-v="${v}" aria-pressed="${settings().pace === v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join(''); };
   $('#pace').onclick = (e) => { const v = e.target.dataset?.v; if (v) { save({ pace: v }); drawPace(); } };
   const drawWords = () => { $('#words').innerHTML = [...COLORS, ...SHAPES].map((w) => `<button data-w="${w.id}" aria-pressed="${settings().on.includes(w.id)}">${picture(w)}<span>${w.en}<br>${w.ko}</span></button>`).join(''); };
@@ -103,7 +127,7 @@ export function openPanel(host, close) {
     rows.forEach(([, t], i) => { ul.children[i].textContent = t; });
   }
   $('#check').onclick = check;
-  drawLang(); drawPace(); drawWords(); drawRec(); check();
+  drawLang(); drawMusic(); drawPace(); drawWords(); drawRec(); check();
   try { navigator.storage?.persist?.().catch(() => {}); } catch { /* optional */ }
   return stopRec;
 }

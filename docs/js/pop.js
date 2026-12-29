@@ -1,7 +1,7 @@
 import { COLORS } from './words.js';
 import { settings } from './store.js';
 import { held, wait, Stopped } from './clock.js';
-import { say, play, talking, activeLangs } from './sound.js';
+import { say, play, startMusic, talking, activeLangs } from './sound.js';
 import { ball, scenery } from './art.js';
 import { burst } from './fx.js';
 
@@ -9,6 +9,7 @@ export function start(root) {
   const ac = new AbortController(), { signal } = ac;
   root.innerHTML = `${scenery()}<div class="pond"></div>`;
   root.dataset.phase = 'pop'; delete root.dataset.word;
+  startMusic('pop');
   const pond = root.querySelector('.pond');
   const colors = COLORS.filter((c) => settings().on.includes(c.id));
   const balls = [];
