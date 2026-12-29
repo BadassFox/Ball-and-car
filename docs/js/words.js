@@ -1,4 +1,5 @@
 // Everything the app can say. To add a color or shape, add a line here.
+// Never change an id: recordings are stored under it.
 export const LANGS = { en: { label: 'English', tts: 'en-US' }, ko: { label: '한국어', tts: 'ko-KR' } };
 
 export const WORDS = [
@@ -12,33 +13,21 @@ export const WORDS = [
   { id: 'ball', kind: 'thing', en: 'Ball', ko: '공' },
   { id: 'car', kind: 'thing', en: 'Car', ko: '자동차' },
   { id: 'yay', kind: 'cheer', en: 'Yay!', ko: '잘했어!' },
+  ...[['One', '하나'], ['Two', '둘'], ['Three', '셋'], ['Four', '넷'], ['Five', '다섯'], ['Six', '여섯'], ['Seven', '일곱'], ['Eight', '여덟'], ['Nine', '아홉'], ['Ten', '열']]
+    .map(([en, ko], i) => ({ id: `n${i + 1}`, kind: 'number', n: i + 1, en, ko })),
 ];
 export const word = (id) => WORDS.find((w) => w.id === id);
 export const COLORS = WORDS.filter((w) => w.kind === 'color');
 export const SHAPES = WORDS.filter((w) => w.kind === 'shape');
 
+export const NUMBERS = WORDS.filter((w) => w.kind === 'number');
+
 export const langsFor = (choice) => (choice === 'both' ? ['en', 'ko'] : [choice === 'ko' ? 'ko' : 'en']);
 
-// A lesson is one scene: { word, star: 'ball'|'car', color, shape? }
-export function lessonPool(on, rand = Math.random) {
-  const colors = COLORS.filter((c) => on.includes(c.id)).map((c) => c.id);
-  const usable = colors.length ? colors : ['red'];
-  const any = () => usable[Math.floor(rand() * usable.length)];
-  const pool = [];
-  for (const star of ['ball', 'car']) {
-    for (const color of usable) pool.push({ word: color, star, color });
-    for (const s of SHAPES) if (on.includes(s.id)) pool.push({ word: s.id, star, color: any(), shape: s.id });
-    pool.push({ word: star, star, color: any() });
-  }
-  return pool;
-}
-
-// Two different things to choose from: one ball, one car, different words, neither the word just taught.
-export function pickPair(pool, last, rand = Math.random) {
-  const from = (list) => list[Math.floor(rand() * list.length)];
-  const balls = pool.filter((l) => l.star === 'ball' && l.word !== last?.word);
-  const first = from(balls);
-  const cars = pool.filter((l) => l.star === 'car' && l.word !== last?.word && l.word !== first.word);
-  const second = from(cars.filter((l) => l.color !== first.color).length ? cars.filter((l) => l.color !== first.color) : cars);
-  return rand() < 0.5 ? [first, second] : [second, first];
+export const shuffle = (list, rand = Math.random) => list.map((v) => [rand(), v]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
+// The colors for one round, never starting with the color just seen.
+export function round(on, last, rand = Math.random) {
+  const list = shuffle(COLORS.filter((c) => on.includes(c.id)), rand);
+  if (list.length > 1 && list[0].id === last) list.push(list.shift());
+  return list;
 }

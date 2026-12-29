@@ -1,6 +1,7 @@
 // Settings and recordings. Both live only on this device; both fall back to memory if storage is refused.
 import { COLORS, SHAPES } from './words.js';
-const defaults = { lang: 'both', on: [...COLORS, ...SHAPES].map((w) => w.id) };
+export const PACE = { calm: 1.35, normal: 1, quick: 0.7 };
+const defaults = { lang: 'both', pace: 'normal', on: [...COLORS, ...SHAPES].map((w) => w.id) };
 let mem = null;
 export function settings() {
   if (mem) return mem;
@@ -8,6 +9,7 @@ export function settings() {
   try { saved = JSON.parse(localStorage.getItem('settings')) || {}; } catch { /* use defaults */ }
   mem = { ...defaults, ...saved };
   if (!['en', 'ko', 'both'].includes(mem.lang)) mem.lang = 'both';
+  if (!PACE[mem.pace]) mem.pace = 'normal';
   if (!Array.isArray(mem.on) || COLORS.filter((c) => mem.on.includes(c.id)).length < 2) mem.on = defaults.on;
   return mem;
 }

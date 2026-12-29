@@ -1,11 +1,11 @@
 import { openStore } from './store.js';
 import { hold } from './clock.js';
 import { unlock, suspend, resume, play } from './sound.js';
-import { ball, car, scenery, lock } from './art.js';
+import { ball, car, machine, engine, scenery, lock } from './art.js';
 import { burst } from './fx.js';
 import { askSum } from './gate.js';
 import { openPanel } from './grownup.js';
-import * as watch from './watch.js';
+import * as show from './show.js';
 import * as pop from './pop.js';
 
 const app = document.getElementById('app'), over = document.getElementById('over'), corner = document.getElementById('corner');
@@ -16,11 +16,11 @@ function home() {
   game?.stop(); game = null;
   document.body.dataset.screen = 'home';
   delete app.dataset.phase; delete app.dataset.word;
-  app.innerHTML = `${scenery()}<div class="menu"><div class="pick" data-go="watch">${car('red')}</div><div class="pick" data-go="pop">${ball('blue')}</div></div><p class="hint">Grown-ups: hold the lock for 3 seconds</p>`;
+  app.innerHTML = `${scenery()}<div class="menu">${[['machine', machine()], ['garage', car('red')], ['train', engine()], ['pop', ball('blue')]].map(([k, pic]) => `<div class="pick" data-go="${k}">${pic}</div>`).join('')}</div><p class="hint">Grown-ups: hold the lock for 3 seconds</p>`;
 }
 function go(which) {
   document.body.dataset.screen = which;
-  game = (which === 'watch' ? watch : pop).start(app);
+  game = which === 'pop' ? pop.start(app) : show.start(app, which);
   keepAwake();
   if (!document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
 }
@@ -70,4 +70,8 @@ try { history.pushState(1, ''); addEventListener('popstate', () => history.pushS
 await openStore();
 home();
 document.body.dataset.ready = '1';
-try { await navigator.serviceWorker?.register('sw.js'); } catch { /* previews can't save offline */ }
+try {
+  const had = navigator.serviceWorker?.controller; // a new version arrived: show it, but never in the middle of a game
+  navigator.serviceWorker?.addEventListener('controllerchange', () => { if (had && !game && !over.innerHTML) location.reload(); });
+  await navigator.serviceWorker?.register('sw.js');
+} catch { /* previews can't save offline */ }

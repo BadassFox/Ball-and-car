@@ -1,9 +1,12 @@
 // Keeps a full copy on the device. Change VERSION with every release.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const FILES = ['index.html', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable.png',
-  'js/main.js', 'js/words.js', 'js/audio-math.js', 'js/backup.js', 'js/clock.js', 'js/store.js', 'js/sound.js', 'js/art.js', 'js/fx.js', 'js/watch.js', 'js/pop.js', 'js/gate.js', 'js/grownup.js'];
+  'js/main.js', 'js/words.js', 'js/audio-math.js', 'js/backup.js', 'js/clock.js', 'js/store.js', 'js/sound.js', 'js/art.js', 'js/fx.js', 'js/balls.js', 'js/show.js', 'js/machine.js', 'js/garage.js', 'js/train.js', 'js/bigword.js', 'js/pop.js', 'js/gate.js', 'js/grownup.js'];
 const NAME = `car-app-${VERSION}`;
-self.addEventListener('install', (e) => e.waitUntil(caches.open(NAME).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))));
+self.addEventListener('install', (e) => {
+  self.skipWaiting(); // the page decides when it is safe to reload
+  e.waitUntil(caches.open(NAME).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
+});
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith('car-app-') && k !== NAME) await caches.delete(k);
   await self.clients.claim();

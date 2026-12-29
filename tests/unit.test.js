@@ -1,15 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WORDS, COLORS, SHAPES, lessonPool, pickPair, langsFor } from '../docs/js/words.js';
+import { WORDS, NUMBERS, round, langsFor } from '../docs/js/words.js';
 import { trimRange, gainFor } from '../docs/js/audio-math.js';
 import { encodeBackup, decodeBackup } from '../docs/js/backup.js';
+import { Pit } from '../docs/js/balls.js';
 import { makeSum } from '../docs/js/gate.js';
 import { readdirSync, readFileSync } from 'node:fs';
 
-const all = [...COLORS, ...SHAPES].map((w) => w.id);
 
-test('ten words, each in both languages', () => {
-  assert.equal(WORDS.length, 10);
+test('every word has both languages and its own id; numbers count to ten', () => {
+  assert.equal(new Set(WORDS.map((w) => w.id)).size, 20);
+  assert.deepEqual(NUMBERS.map((w) => w.n), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  // recordings already on devices are stored under these ids
+  for (const id of ['red', 'blue', 'yellow', 'green', 'circle', 'square', 'triangle', 'ball', 'car', 'yay']) assert.ok(WORDS.some((w) => w.id === id), id);
   for (const w of WORDS) assert.ok(w.en && w.ko, w.id);
 });
 test('language choice', () => {
@@ -17,21 +20,20 @@ test('language choice', () => {
   assert.deepEqual(langsFor('ko'), ['ko']);
   assert.deepEqual(langsFor('nonsense'), ['en']);
 });
-for (const on of [all, ['red', 'blue'], ['red', 'blue', 'circle']]) {
-  test(`choices are one ball, one car, never the same word: ${on}`, () => {
-    let last;
-    for (let i = 0; i < 3000; i++) {
-      const pair = pickPair(lessonPool(on), last);
-      assert.deepEqual(pair.map((l) => l.star).sort(), ['ball', 'car']);
-      assert.notEqual(pair[0].word, pair[1].word);
-      for (const l of pair) { assert.notEqual(l.word, last?.word); assert.ok(on.includes(l.color)); }
-      last = pair[i % 2];
-    }
-  });
-}
-test('turned-off words are never taught', () => {
-  const words = new Set(lessonPool(['red', 'blue', 'circle']).map((l) => l.word));
-  assert.deepEqual([...words].sort(), ['ball', 'blue', 'car', 'circle', 'red']);
+test('a round has each color that is on, once, and does not repeat the last one first', () => {
+  for (let i = 0; i < 500; i++) {
+    const r = round(['red', 'green', 'blue', 'circle'], 'green').map((c) => c.id);
+    assert.notEqual(r[0], 'green'); assert.deepEqual([...r].sort(), ['blue', 'green', 'red']);
+  }
+});
+test('balls stay on screen, settle, do not sink into each other, and are quick to work out', () => {
+  const p = new Pit(); p.box = { l: 0, r: 412, t: -900, b: 850 };
+  for (let i = 0; i < 180; i++) p.add(40 + (i % 5) * 26, 300 - i * 6, 12, 'red', 300, 500);
+  const t0 = performance.now(); for (let i = 0; i < 1200; i++) { if (i % 60 === 0 && i < 600) p.kick(200, 800, 120, 900); p.step(); } const ms = (performance.now() - t0) / 1200;
+  let deep = 0;
+  for (const a of p.items) { assert.ok(a.x >= 11.9 && a.x <= 400.1 && a.y <= 838.1 && Number.isFinite(a.y)); for (const b of p.items) if (a !== b && Math.hypot(a.x - b.x, a.y - b.y) < 24 * 0.75) deep++; }
+  assert.ok(deep < 12, `overlaps ${deep}`); assert.ok(ms < 2, `${ms} ms a step`);
+  p.floor = false; for (let i = 0; i < 240; i++) p.step(); assert.equal(p.items.length, 0);
 });
 test('trim keeps the speech, drops the silence', () => {
   const s = new Float32Array(1000); s.fill(0.5, 400, 600);

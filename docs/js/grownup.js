@@ -1,10 +1,10 @@
 import { WORDS, COLORS, SHAPES, LANGS, langsFor } from './words.js';
-import { settings, save, recordings, recordingsPersist, putRecording, deleteRecording } from './store.js';
+import { settings, save, PACE, recordings, recordingsPersist, putRecording, deleteRecording } from './store.js';
 import { recKey, encodeBackup, decodeBackup } from './backup.js';
 import { say, voiceFor, unlock } from './sound.js';
 import { ball, shape, car } from './art.js';
 
-const picture = (w) => (w.kind === 'color' ? ball(w.id) : w.kind === 'shape' ? shape(w.id) : w.id === 'ball' ? ball('red') : w.id === 'car' ? car('blue') : '<b class="yay">🎉</b>');
+const picture = (w) => (w.kind === 'color' ? ball(w.id) : w.kind === 'shape' ? shape(w.id) : w.id === 'ball' ? ball('red') : w.id === 'car' ? car('blue') : w.n ? `<b class="yay">${w.n}</b>` : '<b class="yay">🎉</b>');
 let installEvent = null;
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; });
 export const installed = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
@@ -16,6 +16,7 @@ export function openPanel(host, close) {
   host.innerHTML = `<div class="panel"><header><h1>Grown-up settings</h1><button id="resume" class="main">Keep playing</button><button id="home">Start screen</button></header>
   <section id="s-install" hidden><h2>Put it on the home screen</h2><p>It then opens full screen, like any other app.</p><button id="install">Add to home screen</button></section>
   <section><h2>Language</h2><div class="seg" id="lang"></div></section>
+  <section><h2>Pace</h2><p>Normal follows the timing of toy-ball color videos. Tapping speeds up the loading.</p><div class="seg" id="pace"></div></section>
   <section><h2>Your voices</h2><p>Record each word so he hears your family. The device's built-in voice says any word you skip. Recordings never leave this device.</p><div id="rec"></div></section>
   <section><h2>Colors and shapes</h2><p>Turn off any he isn't ready for. At least two colors stay on.</p><div id="words"></div></section>
   <section><h2>Ready for the car?</h2><ul id="ready"></ul><button id="check">Check again</button></section>
@@ -28,6 +29,8 @@ export function openPanel(host, close) {
   const drawLang = () => { $('#lang').innerHTML = [['en', 'English'], ['ko', '한국어'], ['both', 'Both']].map(([v, t]) => `<button data-v="${v}" aria-pressed="${settings().lang === v}">${t}</button>`).join(''); };
   $('#lang').onclick = (e) => { const v = e.target.dataset?.v; if (!v) return; stopRec(); save({ lang: v }); at = 0; msg = ''; drawLang(); drawRec(); check(); };
 
+  const drawPace = () => { $('#pace').innerHTML = Object.keys(PACE).map((v) => `<button data-v="${v}" aria-pressed="${settings().pace === v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join(''); };
+  $('#pace').onclick = (e) => { const v = e.target.dataset?.v; if (v) { save({ pace: v }); drawPace(); } };
   const drawWords = () => { $('#words').innerHTML = [...COLORS, ...SHAPES].map((w) => `<button data-w="${w.id}" aria-pressed="${settings().on.includes(w.id)}">${picture(w)}<span>${w.en}<br>${w.ko}</span></button>`).join(''); };
   $('#words').onclick = (e) => {
     const id = e.target.closest('button')?.dataset.w; if (!id) return;
@@ -100,7 +103,7 @@ export function openPanel(host, close) {
     rows.forEach(([, t], i) => { ul.children[i].textContent = t; });
   }
   $('#check').onclick = check;
-  drawLang(); drawWords(); drawRec(); check();
+  drawLang(); drawPace(); drawWords(); drawRec(); check();
   try { navigator.storage?.persist?.().catch(() => {}); } catch { /* optional */ }
   return stopRec;
 }

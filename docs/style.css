@@ -6,7 +6,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 svg { display: block; overflow: visible; }
 
 /* the world */
-.scenery, .stage, .menu, .pond { position: absolute; inset: 0; }
+.scenery, .menu, .pond { position: absolute; inset: 0; }
 .scenery { background: linear-gradient(#7fd3ff, #d6f3ff 62%); pointer-events: none; }
 .scenery i { position: absolute; display: block; }
 .sun { width: 24cqmin; height: 24cqmin; border-radius: 50%; background: #fff3b0; left: 6cqw; top: 5cqh; box-shadow: 0 0 0 4cqmin #fff3b055; }
@@ -18,47 +18,54 @@ svg { display: block; overflow: visible; }
 .h1 { background: #a6df7b; left: -40cqw; } .h2 { background: #8bd163; right: -45cqw; bottom: -18cqh; }
 .road { position: absolute; left: 0; right: 0; bottom: 0; height: 23cqh; background: #5b657c; border-top: 1.4cqh solid #eef2f8; overflow: hidden; }
 .road i { top: 45%; height: 9%; left: 0; width: calc(100% + 26cqmin); background: repeating-linear-gradient(90deg, #fff 0 13cqmin, transparent 13cqmin 26cqmin); }
-[data-screen=watch] .road i { animation: road 1.6s linear infinite; }
-@keyframes road { to { transform: translateX(-26cqmin); } }
 
-/* ball or car, with or without a shape */
-.actor { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; pointer-events: none; }
-.stage { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 9cqh; }
-.stage > .actor .ball { width: min(58cqw, 58cqh); }
-.stage > .actor .car { width: min(86cqw, 92cqh); }
-.stage > .with-shape .shape { width: min(56cqw, 44cqh); margin-bottom: -2cqh; }
-.stage > .with-shape .ball { width: min(38cqw, 32cqh); }
-.stage > .with-shape .car { width: min(66cqw, 58cqh); }
-.enter { animation: rollin 1s cubic-bezier(.2, .8, .3, 1.1) both; }
-.enter.ball > .ball { animation: spin 1s ease-out both; }
-@keyframes rollin { from { transform: translateX(-105cqw); } }
-@keyframes spin { from { rotate: -400deg; } }
-[data-phase=turn] .actor > .ball, [data-phase=turn] .actor > .car { animation: listen 1s ease-in-out infinite; }
-[data-phase=turn] .shape { animation: listen 1s ease-in-out infinite reverse; }
-@keyframes listen { 25% { rotate: -5deg; } 75% { rotate: 5deg; } }
-[data-phase=word] .shape, [data-phase=word] .actor:not(.with-shape) > svg { animation: swell .7s ease-in-out infinite alternate; }
-@keyframes swell { to { scale: 1.07; } }
-[data-phase=cheer] .actor { animation: hop .5s ease-in-out infinite alternate; }
-@keyframes hop { to { translate: 0 -7cqh; } }
-[data-screen=watch] .wheel { animation: turn 1s linear infinite; }
+/* white studio, like a toy on a table */
+.studio { position: absolute; inset: 0; background: linear-gradient(#fff 0 58%, #e9edf3 80%, #dfe5ee); }
+.pit { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.tube { position: absolute; top: 0; border: 5px solid #a8c9e8; border-top: 0; border-radius: 0 0 14px 14px; background: linear-gradient(90deg, #d9ecfb, #f6fbff 35%, #d9ecfb); transform-origin: 50% 0; }
+[data-phase=flood] .tube, [data-phase=word] .tube, [data-phase=turn] .tube, [data-phase=clear] .tube { border-bottom-color: transparent; }
+.cart { position: absolute; right: 3cqw; bottom: 6cqh; width: min(50cqw, 52cqh); }
+.cart.in { animation: fromright 1.3s cubic-bezier(.2, .8, .3, 1) both; } .cart.out { animation: toright .8s ease-in both; }
+@keyframes fromright { from { transform: translateX(110cqw); } } @keyframes toright { to { transform: translateX(110cqw); } }
+.in .wheel, .out .wheel, .away .wheel, .train .wheel { animation: turn 1s linear infinite; }
 @keyframes turn { to { transform: rotate(360deg); } }
 
-/* two big things to pick from */
-.menu, .stage:has(.pick) { display: flex; padding: 0; align-items: stretch; }
-.pick { flex: 1; display: flex; align-items: center; justify-content: center; }
+.ride { position: absolute; } .ride.in { animation: fromleft 1.7s cubic-bezier(.2, .7, .3, 1) both; } .ride.front { z-index: 2; } .ride.away { animation: toright .9s ease-in both; }
+@keyframes fromleft { from { transform: translateX(-110cqw); } }
+.glass { position: absolute; border: 8px solid #ff8a1f; border-bottom-width: 0; border-radius: 20px 20px 0 0; background: #cfe9ff40; transform: translateY(-130cqh); transition: transform .6s cubic-bezier(.4, 0, .6, 1); }
+.glass::before { content: ''; position: absolute; left: -18px; right: -18px; top: -26px; height: 30px; border-radius: 15px; background: #8b4fe0; }
+.glass i { position: absolute; left: 6%; top: 8%; width: 5%; height: 60%; border-radius: 20px; background: #fff; opacity: .55; }
+.glass.down { transform: none; transition-timing-function: cubic-bezier(.3, 1.4, .5, 1); }
+
+.bigword { position: absolute; z-index: 3; left: 0; right: 0; top: 13cqh; text-align: center; pointer-events: none; }
+.bigword b { display: inline-block; font: 900 min(27cqh, calc(125cqw / var(--n)))/1.1 "Arial Rounded MT Bold", system-ui, "Noto Sans KR", sans-serif; color: var(--c); white-space: nowrap;
+  text-shadow: 0 .02em 0 color-mix(in srgb, var(--c), #000 35%), 0 .04em 0 color-mix(in srgb, var(--c), #000 35%), 0 .06em 0 color-mix(in srgb, var(--c), #000 40%), 0 .1em .12em #0004; animation: zoom .6s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes zoom { from { transform: scale(.05); opacity: 0; } }
+[data-phase=turn] .bigword b { animation: listen 1.4s ease-in-out infinite; }
+@keyframes listen { 25% { transform: rotate(-3deg) scale(1.04); } 75% { transform: rotate(3deg) scale(1.04); } }
+
+/* number train */
+[data-scene=train] .road { background: #7a5a3c; border-top: 1.4cqh solid #6cab48; } [data-scene=train] .road i { display: none; }
+.rails { position: absolute; left: 0; right: 0; bottom: 9.4cqh; height: 1.6cqh; background: #c9d2de; border-bottom: .5cqh solid #7b879a; }
+.train { --w: min(52cqw, 62cqh); position: absolute; left: 0; bottom: 10.6cqh; display: flex; align-items: flex-end; width: max-content; will-change: transform; }
+.engine { width: calc(var(--w) * 1.25); flex: none; margin-right: calc(var(--w) * .08); }
+.wagon { width: var(--w); flex: none; } .bed { width: 94%; margin: auto; }
+.load { position: relative; height: calc(var(--w) * .92); margin-bottom: calc(var(--w) * -.07); }
+.block { position: absolute; left: 32%; bottom: 0; width: 36%; aspect-ratio: 1; border-radius: 12%; background: var(--c); box-shadow: inset -.6cqmin -.6cqmin 0 #0003, inset .6cqmin .6cqmin 0 #fff6; animation: beckon2 1s ease-in-out infinite alternate; }
+@keyframes beckon2 { to { transform: scale(1.06, .94); transform-origin: 50% 100%; } }
+.load span { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; font: 900 calc(var(--w) * .74)/.98 "Arial Rounded MT Bold", system-ui, sans-serif; letter-spacing: -.04em; color: var(--c); transform: scale(0); transform-origin: 50% 100%; transition: transform .45s cubic-bezier(.2, 1.7, .4, 1);
+  text-shadow: 0 0 3px #fff, 2px 2px 0 color-mix(in srgb, var(--c), #000 35%), 4px 4px 0 color-mix(in srgb, var(--c), #000 40%), 6px 6px 0 color-mix(in srgb, var(--c), #000 45%); }
+.load .shape { width: 66%; margin-bottom: 4%; }
+.open .block { display: none; } .open span { transform: scale(.82); } .open.now span { transform: scale(1.12); }
+
+/* four big things to pick from */
+.menu { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.pick { position: relative; display: flex; align-items: center; justify-content: center; }
 .pick * { pointer-events: none; }
-.pick::before { content: ''; position: absolute; width: min(46cqw, 78cqh); aspect-ratio: 1; border-radius: 50%; background: #ffffffa8; }
-.pick .ball { width: min(31cqw, 52cqh); } .pick .car { width: min(41cqw, 70cqh); }
-.pick .actor { transition: transform .5s; } .menu .pick > svg, .pick .actor { position: relative; animation: beckon 1.6s ease-in-out infinite alternate; }
-.pick:last-of-type .actor, .menu .pick:last-of-type > svg { animation-delay: -.8s; }
-@keyframes beckon { from { translate: 0 2cqh; } to { translate: 0 -2cqh; } }
-.pick .with-shape .shape { width: min(24cqw, 38cqh); margin-bottom: -1cqh; } .pick .with-shape .ball { width: min(16cqw, 26cqh); } .pick .with-shape .car { width: min(26cqw, 42cqh); }
-.chosen .actor { transform: scale(1.2); } .gone { opacity: 0; transition: opacity .3s; }
-@container (orientation: portrait) {
-  .menu, .stage:has(.pick) { flex-direction: column; }
-  .pick::before { width: min(76cqw, 42cqh); } .pick .ball { width: min(50cqw, 29cqh); } .pick .car { width: min(68cqw, 38cqh); }
-  .pick .with-shape .shape { width: min(40cqw, 20cqh); } .pick .with-shape .ball { width: min(26cqw, 14cqh); } .pick .with-shape .car { width: min(44cqw, 22cqh); }
-}
+.pick::before { content: ''; position: absolute; width: min(43cqw, 45cqh); aspect-ratio: 1; border-radius: 50%; background: #ffffffa8; }
+.pick > svg { position: relative; width: min(36cqw, 38cqh); animation: beckon 1.6s ease-in-out infinite alternate; } .pick > .ball { width: min(28cqw, 30cqh); }
+.pick:nth-child(even) > svg { animation-delay: -.8s; }
+@keyframes beckon { from { translate: 0 1.4cqh; } to { translate: 0 -1.4cqh; } }
 .floater { position: absolute; left: 0; top: 0; will-change: transform; pointer-events: none; }
 .hint { position: absolute; right: 74px; top: calc(14px + env(safe-area-inset-top)); margin: 0; padding: 4px 12px; border-radius: 20px; background: #ffffffd9; font-size: 14px; pointer-events: none; }
 
