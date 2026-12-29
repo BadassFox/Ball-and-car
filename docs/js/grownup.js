@@ -1,0 +1,106 @@
+import { WORDS, COLORS, SHAPES, LANGS, langsFor } from './words.js';
+import { settings, save, recordings, recordingsPersist, putRecording, deleteRecording } from './store.js';
+import { recKey, encodeBackup, decodeBackup } from './backup.js';
+import { say, voiceFor, unlock } from './sound.js';
+import { ball, shape, car } from './art.js';
+
+const picture = (w) => (w.kind === 'color' ? ball(w.id) : w.kind === 'shape' ? shape(w.id) : w.id === 'ball' ? ball('red') : w.id === 'car' ? car('blue') : '<b class="yay">🎉</b>');
+let installEvent = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; });
+export const installed = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+
+export function openPanel(host, close) {
+  let at = 0, rec = null, busy = false, msg = '';
+  const list = () => WORDS.flatMap((w) => langsFor(settings().lang).map((lang) => ({ w, lang, key: recKey(w.id, lang) })));
+
+  host.innerHTML = `<div class="panel"><header><h1>Grown-up settings</h1><button id="resume" class="main">Keep playing</button><button id="home">Start screen</button></header>
+  <section id="s-install" hidden><h2>Put it on the home screen</h2><p>It then opens full screen, like any other app.</p><button id="install">Add to home screen</button></section>
+  <section><h2>Language</h2><div class="seg" id="lang"></div></section>
+  <section><h2>Your voices</h2><p>Record each word so he hears your family. The device's built-in voice says any word you skip. Recordings never leave this device.</p><div id="rec"></div></section>
+  <section><h2>Colors and shapes</h2><p>Turn off any he isn't ready for. At least two colors stay on.</p><div id="words"></div></section>
+  <section><h2>Ready for the car?</h2><ul id="ready"></ul><button id="check">Check again</button></section>
+  <section><h2>Stop him swiping out</h2><p>Android can pin this app to the screen.</p><p><b>Once:</b></p><ol><li>Search your device's Settings for “pin” and turn on app pinning.</li><li>If you see an option to ask for your PIN before unpinning, turn it on.</li><li>Search Settings for “navigation” and choose the three-button bar. With swipe navigation, swiping up and holding unpins the app.</li></ol><p><b>Each trip:</b></p><ol><li>Open this app, then tap the recent apps button.</li><li>Tap this app's icon above its picture and choose Pin.</li><li>To unpin, hold Back and Recent apps together.</li></ol></section></div>`;
+  const $ = (s) => host.querySelector(s);
+  $('#resume').onclick = () => { stopRec(); close(false); };
+  $('#home').onclick = () => { stopRec(); close(true); };
+  if (installEvent && !installed()) { $('#s-install').hidden = false; $('#install').onclick = async () => { installEvent.prompt(); await installEvent.userChoice; $('#s-install').hidden = true; installEvent = null; }; }
+
+  const drawLang = () => { $('#lang').innerHTML = [['en', 'English'], ['ko', '한국어'], ['both', 'Both']].map(([v, t]) => `<button data-v="${v}" aria-pressed="${settings().lang === v}">${t}</button>`).join(''); };
+  $('#lang').onclick = (e) => { const v = e.target.dataset?.v; if (!v) return; stopRec(); save({ lang: v }); at = 0; msg = ''; drawLang(); drawRec(); check(); };
+
+  const drawWords = () => { $('#words').innerHTML = [...COLORS, ...SHAPES].map((w) => `<button data-w="${w.id}" aria-pressed="${settings().on.includes(w.id)}">${picture(w)}<span>${w.en}<br>${w.ko}</span></button>`).join(''); };
+  $('#words').onclick = (e) => {
+    const id = e.target.closest('button')?.dataset.w; if (!id) return;
+    const on = settings().on, next = on.includes(id) ? on.filter((x) => x !== id) : [...on, id];
+    if (COLORS.filter((c) => next.includes(c.id)).length < 2) return;
+    save({ on: next }); drawWords();
+  };
+
+  function drawRec() {
+    const all = list(), it = all[at], has = recordings.has(it.key), done = all.filter((x) => recordings.has(x.key)).length;
+    const canRecord = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+    $('#rec').innerHTML = `<p class="count">${done} of ${all.length} recorded</p>
+    <div class="card">${picture(it.w)}<div><strong>${it.w[it.lang]}</strong><span>${LANGS[it.lang].label}${has ? ', recorded' : ''}</span></div></div>
+    <div class="row"><button id="r-prev">Back</button><button id="r-rec" class="${rec ? 'on' : 'main'}" ${canRecord ? '' : 'disabled'}>${rec ? 'Stop' : has ? 'Record again' : 'Record'}</button><button id="r-play" ${rec ? 'disabled' : ''}>Listen</button><button id="r-next">Next</button></div>
+    <p class="msg" role="status">${canRecord ? '' : 'Recording is not available here. '}${recordingsPersist ? '' : 'This browser is not letting the app save recordings. '}</p>
+    <div class="row small"><button id="r-del" ${has && !rec ? '' : 'disabled'}>Delete this one</button><button id="r-save" ${recordings.size && !rec ? '' : 'disabled'}>Save all to a file</button><label class="btn">Load a file<input id="r-load" type="file" accept=".json,application/json"></label></div>`;
+    $('.msg').append(msg);
+    const move = (d) => { stopRec(); msg = ''; at = (at + d + all.length) % all.length; drawRec(); };
+    $('#r-prev').onclick = () => move(-1);
+    $('#r-next').onclick = () => move(1);
+    $('#r-rec').onclick = () => (rec ? stopRec() : startRec(it));
+    $('#r-play').onclick = async () => { if (busy) return; busy = true; unlock(); try { await say(it.w.id, it.lang); } finally { busy = false; } };
+    $('#r-del').onclick = async () => { await deleteRecording(it.key); msg = 'Deleted. The built-in voice will say this one.'; drawRec(); check(); };
+    $('#r-save').onclick = async () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([await encodeBackup([...recordings].map(([key, blob]) => ({ key, blob })))], { type: 'application/json' }));
+      a.download = 'car-app-voices.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      msg = 'Saved to your downloads. Load that file on another device to use the same voices.'; drawRec();
+    };
+    $('#r-load').onchange = async (e) => {
+      try { const got = decodeBackup(await e.target.files[0].text()); for (const g of got) await putRecording(g.key, g.blob); msg = `Loaded ${got.length} recording${got.length > 1 ? 's' : ''}.`; }
+      catch (err) { msg = err.message; }
+      drawRec(); check();
+    };
+  }
+  async function startRec(it) {
+    if (busy) return;
+    busy = true; msg = '';
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch { busy = false; msg = 'The microphone is blocked. Allow it for this app in your device settings, then try again.'; return drawRec(); }
+    busy = false;
+    const parts = [], m = new MediaRecorder(stream);
+    rec = { m, t: setTimeout(stopRec, 4000) };
+    m.ondataavailable = (e) => parts.push(e.data);
+    m.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      const blob = new Blob(parts, { type: (m.mimeType || 'audio/webm').split(';')[0] });
+      try { if (blob.size) { await putRecording(it.key, blob); msg = 'Saved. Tap Listen to hear it.'; } } catch { msg = 'That could not be saved. The device may be out of space.'; }
+      if (host.querySelector('#rec')) { drawRec(); check(); }
+    };
+    m.start(); msg = 'Say the word now.'; drawRec();
+  }
+  function stopRec() { if (!rec) return; const { m, t } = rec; rec = null; clearTimeout(t); if (m.state !== 'inactive') m.stop(); }
+
+  async function check() {
+    const rows = [];
+    let offline = false;
+    try { offline = !!navigator.serviceWorker?.controller && !!(await caches.match('index.html')) && !!(await caches.match('js/main.js')); } catch { /* not available here */ }
+    rows.push(offline ? [1, 'Saved on this device, so it works with no internet.'] : [0, 'Not saved for offline yet. Stay online, close the app, open it again, then check.']);
+    for (const lang of langsFor(settings().lang)) {
+      const missing = WORDS.filter((w) => !recordings.has(recKey(w.id, lang))), v = voiceFor(lang), L = LANGS[lang].label;
+      if (!missing.length) rows.push([1, `All ${L} words are recorded.`]);
+      else if (v?.localService) rows.push([1, `${L}: the built-in voice will say ${missing.length} word${missing.length > 1 ? 's' : ''} you haven't recorded.`]);
+      else rows.push([0, `${L}: this device may not have a built-in voice that works offline. Record these: ${missing.map((w) => w[lang]).join(', ')}.`]);
+    }
+    rows.push([installed() ? 1 : 0, installed() ? 'Opened from the home screen.' : 'Open it from the home screen icon to hide the browser bar.']);
+    const ul = $('#ready'); if (!ul) return;
+    ul.innerHTML = rows.map(([ok]) => `<li class="${ok ? 'ok' : 'todo'}"></li>`).join('');
+    rows.forEach(([, t], i) => { ul.children[i].textContent = t; });
+  }
+  $('#check').onclick = check;
+  drawLang(); drawWords(); drawRec(); check();
+  try { navigator.storage?.persist?.().catch(() => {}); } catch { /* optional */ }
+  return stopRec;
+}
