@@ -1,4 +1,5 @@
 // Drives the real screens in Chromium with Android-like touch. Usage: node tests/e2e.js
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { spawn, execSync } from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -125,12 +126,12 @@ check('offline: works after a reload with the network off', async () => {
 await Promise.all(jobs); jobs.length = 0;
 // Starts with the live version from main, records and saves with it, then updates the same address to this one.
 check('update: voices, settings and backups from the live version all carry over', async () => {
-  const dir = '/tmp/live-version', port = PORT + 900, serve = async (d) => { const s = spawn('python3', ['-m', 'http.server', String(port), '-d', d], { stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 800)); return s; };
+  const port = PORT + 900, dir = `/tmp/live-version-${port}`, now = readFileSync('docs/sw.js', 'utf8').match(/VERSION = '(.+?)'/)[1], serve = async (d) => { const s = spawn('python3', ['-m', 'http.server', String(port), '-d', d], { stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 800)); return s; };
   execSync(`rm -rf ${dir} && mkdir ${dir} && git archive ${process.env.LIVE || 'main'} docs | tar -x -C ${dir}`);
   let s = await serve(`${dir}/docs`); const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true, permissions: ['microphone'] }); await ctx.addInitScript(stub('ok'));
-  const p = await ctx.newPage(), at = `http://localhost:${port}/`; await p.goto(at); await p.waitForSelector('body[data-ready]'); await enter(p); await p.click('#lang [data-v=en]'); await p.click('#r-rec'); await p.waitForTimeout(1300); await p.click('#r-rec'); await p.waitForSelector('text=1 of 20 recorded'); await p.click('[data-w=yellow]');
+  const p = await ctx.newPage(), at = `http://localhost:${port}/`; await p.goto(at); await p.waitForSelector('body[data-ready]'); await enter(p); await p.click('#lang [data-v=en]'); await p.click('#r-rec'); await p.waitForTimeout(1300); await p.click('#r-rec'); await p.waitForSelector('text=/1 of [0-9]+ recorded/'); await p.click('[data-w=yellow]');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#r-save')]); await dl.saveAs('/tmp/old-voices.json'); await p.waitForFunction(() => navigator.serviceWorker.controller); s.kill(); await p.waitForTimeout(300); s = await serve('docs');
-  await p.goto(at); await p.waitForFunction(() => document.querySelectorAll('.pick').length === 6, null, { timeout: 20000 }); await p.waitForTimeout(500); await enter(p); await p.waitForSelector('text=1 of 26 recorded');
+  let loads = 0; p.on('load', () => { loads++; }); await p.goto(at); await p.waitForFunction(() => document.querySelectorAll('.pick').length === 6, null, { timeout: 20000 }); await p.waitForFunction(async (v) => { const k = await caches.keys(); return k.length === 1 && k[0] === `car-app-${v}`; }, now, { timeout: 20000 }); for (let i = 0; loads < 2 && i < 100; i++) await p.waitForTimeout(100); assert.equal(loads, 2, 'the new version shows itself'); await p.waitForSelector('body[data-ready]'); await p.waitForTimeout(300); await enter(p); await p.waitForSelector('text=1 of 26 recorded');
   await p.evaluate('window.spoken = []; window.log = []'); await p.click('#r-play'); await p.waitForFunction('log.length === 2'); assert.deepEqual(await p.evaluate('[spoken, log[0].id, log[0].lang]'), [[], 'red', 'en']);
   assert.equal(await p.getAttribute('[data-w=yellow]', 'aria-pressed'), 'false'); assert.equal(await p.getAttribute('[data-w=orange]', 'aria-pressed'), 'true');
   await p.click('#r-del'); await p.waitForSelector('text=0 of 26 recorded'); await p.setInputFiles('#r-load', '/tmp/old-voices.json'); await p.waitForSelector('text=1 of 26 recorded'); s.kill(); await ctx.close();
