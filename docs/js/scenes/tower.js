@@ -37,7 +37,7 @@ function makeMallet() { // swings from its grip, which sits at the origin
 
 export async function run(stage, signal, io) {
   stage.reset(); stage.cut(LOOK.top);
-  const lid = makeTop(), mallet = makeMallet(), shape = new SphereGeometry(R, 24, 16); stage.scene.add(makeTower(), lid, mallet);
+  const lid = makeTop(), mallet = makeMallet(), shape = stage.own(new SphereGeometry(R, 24, 16)); stage.scene.add(makeTower(), lid, mallet);
   const make = (id, name = '') => { const m = new Mesh(shape, ballMaterial()); m.material.color.set(ballHex(id)); m.castShadow = m.receiveShadow = true; m.name = name; return m; };
   const REST = 0.5, DOWN = -0.1; mallet.rotation.z = REST;
   let phase, color, inHoles = [], rolled = [], knocked = 0, swinging = false, queued = 0, swings = 0; const set = phaser(stage), go = (n) => { phase = n; set(n); };

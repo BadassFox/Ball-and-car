@@ -143,3 +143,6 @@ test('3D balls: a kick pushes them away, blocks keep them out, one can be taken 
 test('the whole app is under 3 MB', () => {
   const size = readdirSync('docs', { recursive: true }).reduce((s, f) => s + (statSync(`docs/${f}`).isFile() ? statSync(`docs/${f}`).size : 0), 0); assert.ok(size < 3e6, `${size}`);
 });
+test('picture steps down on a device so slow that every frame looks like a pause', () => {
+  const steps = [], g = governor(0, (l) => steps.push(l)); for (let i = 0; i < 400; i++) g.frame(250); assert.equal(steps.at(-1), 3);
+});

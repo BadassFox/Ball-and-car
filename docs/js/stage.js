@@ -5,13 +5,13 @@ import { held, onHold, Stopped } from './clock.js';
 
 
 const FOV = 34, V = (a) => new T.Vector3(...a);
-let gl = null, live = null;
+let gl = null, live = null, reached = 0; // the quality this device has settled at, kept while the app is open
 function renderer() {
   if (gl && !gl.getContext().isContextLost()) return gl;
   const canvas = document.createElement('canvas'); canvas.className = 'stage';
   gl = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   gl.shadowMap.type = T.PCFSoftShadowMap;
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); const mine = gl; setTimeout(() => { if (mine === gl && mine.getContext().isContextLost() && !document.hidden) live?.onLost?.(); }, 1500); });
+  canvas.addEventListener('webglcontextlost', (e) => e.preventDefault()); // the frame loop notices if it stays away
   return gl;
 }
 
@@ -19,10 +19,11 @@ export function openStage(root, picture) {
   live?.close();
   const r = renderer(), scene = new T.Scene(), camera = new T.PerspectiveCamera(FOV, 1, 0.1, 400);
   const size = { w: 0, h: 0, tall: false };
+  const owned = new Set(); let gone = 0;
   let fns = new Set(), view = null, moving = null, raf = 0, then = 0, t = 0, sun, floor;
   root.append(r.domElement); root.classList.add('studio3d'); r.domElement.style.opacity = 1;
 
-  const gov = governor(picture === 'light' ? LEVELS.length - 1 : 0, apply);
+  const gov = governor(picture === 'light' ? LEVELS.length - 1 : reached, (l) => { reached = l; apply(); });
   function apply() {
     const l = LEVELS[gov.level];
     r.setPixelRatio(Math.min(l.ratio, devicePixelRatio || 1)); r.shadowMap.enabled = l.shadows;
@@ -53,20 +54,23 @@ export function openStage(root, picture) {
     const dt = Math.min(0.1, ms / 1000); t += dt;
     if (moving) { const m = moving; m.k = Math.min(1, m.k + (dt * 1000) / m.ms); const e = m.k * m.k * (3 - 2 * m.k), a = sized(m.a), b = sized(m.b); if (m.k === 1) { moving = null; place(m.b); m.done(); } else place({ from: mix(a.from, b.from, e), at: mix(a.at, b.at, e), fit: mix(a.fit, b.fit, e) }); }
     for (const f of [...fns]) f(dt, t);
+    if (r.getContext().isContextLost()) { gone += ms; if (gone > 1000) { gone = 0; stage.onLost?.(); } return; } gone = 0;
     r.render(scene, camera); gov.frame(ms);
   }
   const start = () => { cancelAnimationFrame(raf); then = performance.now(); raf = requestAnimationFrame(loop); };
   const offHold = onHold((h) => (h ? cancelAnimationFrame(raf) : start()));
 
   function clean() {
-    scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); for (const m of [o.material ?? []].flat()) { m.map?.dispose(); m.dispose(); } });
-    scene.clear(); r.renderLists.dispose();
+    scene.traverse((o) => { if (o.isInstancedMesh || o.isLight) o.dispose(); // a light holds its shadow picture
+      o.geometry?.dispose(); for (const m of [o.material ?? []].flat()) { m.map?.dispose(); m.dispose(); } });
+    for (const x of owned) x.dispose(); owned.clear(); scene.clear(); r.renderLists.dispose();
   }
   const caster = new T.Raycaster(), ndc = new T.Vector2();
   const aim = (x, y) => { const b = r.domElement.getBoundingClientRect(); ndc.set(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2); caster.setFromCamera(ndc, camera); return caster; };
   const stage = {
     root, scene, camera, size, onLost: null,
     get level() { return gov.level; }, get view() { return view; },
+    own(x) { owned.add(x); return x; }, // for shapes shared by things that come and go
     onFrame(f) { fns.add(f); return () => fns.delete(f); },
     // Runs fn from 0 to 1 over some time, pausing with the game. Nothing waits on it, so a scene can end at any point.
     tween(ms, fn, done) { let k = 0; const off = stage.onFrame((dt) => { k = Math.min(1, k + (dt * 1000) / Math.max(1, ms)); fn(k); if (k === 1) { off(); done?.(); } }); return off; },

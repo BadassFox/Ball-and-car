@@ -57,7 +57,7 @@ export async function run(stage, signal, io) {
     stage.tween(520, (k) => { b.scale.setScalar(Math.max(0.05, 2.1 * springy(k))); b.position.y = Math.sin(k * Math.PI) * 1.6; }); call();
     await until(1900, signal); call(); await until(1500, signal);
     go('reset'); play('slideUp'); stage.glide(LOOK, 700, signal).catch(() => {});
-    stage.tween(260, (k) => b.scale.setScalar(Math.max(0.01, 2.1 * (1 - ease(k)))), () => { b.removeFromParent(); }); big = null;
+    stage.tween(260, (k) => b.scale.setScalar(Math.max(0.01, 2.1 * (1 - ease(k)))), () => { b.removeFromParent(); b.traverse((o) => o.geometry?.dispose()); }); big = null;
     pins.forEach((p, i) => { stand(p, i); p.scale.setScalar(0.01); stage.tween(300 + i * 45, (k) => { const q = Math.max(0, (k * (300 + i * 45) - i * 45) / 300); p.scale.setScalar(Math.max(0.01, springy(out(q) || 0.001))); }, () => p.scale.setScalar(1)); });
     await until(1100, signal);
   }

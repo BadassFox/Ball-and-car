@@ -52,7 +52,9 @@ export async function run(stage, signal, io) {
     go('enter'); swing(house.right, -2, 500); play('motor'); await until(500, signal);
     drive(now, 0, until.scale(2100)); await until(1100, signal); line(n + 1, until.scale(1600)); await until(1200, signal); swing(house.right, 0, 450); await until(1200, signal);
     go('load'); play('pour'); balls.blocks = [back, front, shut, gate, block]; const time = until.scale(3700), goal = Math.round(max * 0.68); let gone = 0, made = 0;
-    const pour = stage.onFrame((dt) => { gone += dt * 1000; const want = Math.min(goal + 60, max, Math.floor(Math.min(1, gone / time) * goal) + extra); while (made < want) { balls.add(rand(-0.35, 0.35), H + rand(0.4, 1.4), rand(-0.35, 0.35), R, color.id, [rand(-1.8, 1.8), -6, rand(-1.4, 1.4)]); made++; } });
+    const pour = stage.onFrame((dt) => { gone += dt * 1000; const want = Math.min(goal + 60, max, Math.floor(Math.min(1, gone / time) * goal) + extra); while (made < want) { balls.add(rand(-0.35, 0.35), H + rand(0.4, 1.4), rand(-0.35, 0.35), R, color.id, [rand(-1.8, 1.8), -6, rand(-1.4, 1.4)]); made++; }
+      for (let i = 0; i < balls.count; i++) { const k = i * 3; if (balls.pos[k + 1] < H + 0.1) continue; for (const a of [k, k + 2]) { const far = Math.abs(balls.pos[a]) - 0.5; if (far > 0) { const d = -Math.sign(balls.pos[a]) * Math.min(far, 0.2); balls.pos[a] += d; balls.old[a] = balls.pos[a]; } } } // above the roof they stay in the funnel
+    });
     await until(3700, signal); play('settle'); now.paint(PALETTE[color.id], 300); await until(300, signal);
     const jiggle = stage.onFrame((dt, t) => { if (Math.floor(t * 3) !== Math.floor((t - dt) * 3)) balls.kick(rand(-1.4, 1.4), 0.4, rand(-1, 1), 2, 2.6); });
     phase = 'word'; await nameIt(stage, color.id, color.langs[0], signal, { show: false }); jiggle(); pour();

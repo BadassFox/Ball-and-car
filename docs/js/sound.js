@@ -2,7 +2,7 @@ import { word, langsFor, LANGS } from './words.js';
 import { trimRange, gainFor, balance, softCurve, levelOf, verdict } from './audio-math.js';
 import { recKey } from './backup.js';
 import { recordings, settings } from './store.js';
-import { Stopped, held } from './clock.js';
+import { Stopped, held, onHold } from './clock.js';
 import { playStep, SIXTEENTH } from './music.js';
 import { fire, FUNNY } from './effects.js';
 
@@ -66,6 +66,7 @@ export function hum(on, amount = 0) {
   hummer.g.gain.setTargetAtTime(0.1 + amount * 0.18, ctx.currentTime, 0.1);
   for (const o of hummer.all) o.frequency.setTargetAtTime((180 + amount * 200) * o.k, ctx.currentTime, 0.15);
 }
+onHold((h) => { if (h) hum(false); }); // it starts again by itself when the machine carries on
 let joke = 0;
 export const playFunny = () => play(FUNNY[joke++ % FUNNY.length]);
 

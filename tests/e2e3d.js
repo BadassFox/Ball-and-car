@@ -221,12 +221,28 @@ check('show: a lost picture starts the scene again', async () => {
   const { ctx, p } = await open(); await p.tap('[data-go=tower]'); await phase(p, 'hit'); await p.evaluate(() => { document.querySelector('canvas.stage').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext(); }); await phase(p, 'enter', 8000); await phase(p, 'hit', 8000);
   assert.equal(await p.locator('canvas.stage').count(), 1); assert.equal(await p.getAttribute('#app', 'data-scene'), 'tower'); assert.ok(await count(p, 'r > 200 && g > 120 && b < 180') > 3000); assert.deepEqual(await p.evaluate('errs'), []); await ctx.close();
 });
-check('show: coming and going 20 times leaks nothing', async () => {
-  const { ctx, p } = await open(); const r = await p.evaluate(async () => {
+for (const [picture, times] of [['light', 20], ['auto', 6]]) check(`show: coming and going ${times} times leaks nothing (${picture})`, async () => {
+  const { ctx, p } = await open({ w: 300, h: 400, settings: { picture } }); const r = await p.evaluate(async (times) => {
     const S = await import('./js/stage.js'), show = await import('./js/show.js'), app = document.getElementById('app'), nap = (n) => new Promise((r) => setTimeout(r, n)), out = [];
-    for (let i = 0; i < 20; i++) { app.innerHTML = ''; const g = show.start(app, 'tower'); while (app.dataset.phase !== 'enter') await nap(20); await nap(500); out.push(S.current().stats()); g.stop(); delete app.dataset.phase; await nap(30); }
-    return { out, canvases: document.querySelectorAll('canvas').length }; });
-  assert.ok(Math.abs(r.out[19].geometries - r.out[1].geometries) <= 1, JSON.stringify([r.out[1], r.out[19]])); assert.equal(r.out[19].textures, r.out[1].textures); assert.equal(r.canvases, 0); assert.deepEqual(await p.evaluate('errs'), []); await ctx.close();
+    for (let i = 0; i < times; i++) { app.innerHTML = ''; const g = show.start(app, 'tower'); while (app.dataset.phase !== 'enter') await nap(20); await nap(500); out.push(S.current().stats()); g.stop(); delete app.dataset.phase; await nap(30); }
+    return { out, canvases: document.querySelectorAll('canvas').length }; }, times);
+  assert.ok(Math.abs(r.out.at(-1).geometries - r.out[1].geometries) <= 1, JSON.stringify([r.out[1], r.out.at(-1)])); assert.equal(r.out.at(-1).textures, r.out[1].textures); assert.equal(r.canvases, 0); assert.deepEqual(await p.evaluate('errs'), []); await ctx.close();
+});
+
+check('show: a picture lost while hidden, and never given back, starts again on return', async () => {
+  const { ctx, p } = await open(); await p.tap('[data-go=tower]'); await phase(p, 'hit');
+  await p.evaluate(async () => { const c = await import('./js/clock.js'); window.vis = (h) => { Object.defineProperty(document, 'hidden', { value: h, configurable: true }); c.hold('hidden', h); }; vis(true); document.querySelector('canvas.stage').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext(); });
+  await p.waitForTimeout(2500); await p.evaluate(() => { ph.length = 0; vis(false); }); await phase(p, 'enter', 3000); await phase(p, 'hit', 8000); assert.ok(await count(p, 'r > 200 && g > 120 && b < 180') > 3000); await ctx.close();
+});
+check('machine: the hum stops while the settings are open', async () => {
+  const { ctx, p } = await open(); await p.evaluate(() => { window.hums = []; const s = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (...a) { if (this.k) hums.push(this); return s.apply(this, a); }; const e = OscillatorNode.prototype.stop; OscillatorNode.prototype.stop = function (...a) { window.hums = hums.filter((o) => o !== this); return e.apply(this, a); }; });
+  await p.tap('[data-go=machine]'); await phase(p, 'load'); await p.waitForFunction(() => hums.length > 0, null, { timeout: 5000 });
+  await p.evaluate(async () => (await import('./js/clock.js')).hold('panel', true)); await p.waitForTimeout(700); assert.equal(await p.evaluate('hums.length'), 0);
+  await p.evaluate(async () => (await import('./js/clock.js')).hold('panel', false)); await p.waitForFunction(() => hums.length > 0, null, { timeout: 2000 }); await ctx.close();
+});
+check('bowling: animals already shown are given back', async () => {
+  const { ctx, p } = await scene('bowling', { settings: { on: ['red', 'blue', 'green'] } }); const n = [];
+  for (let i = 1; i <= 3; i++) { await p.waitForFunction((i) => ph.filter((x) => x.n === 'reset').length >= i, i, { timeout: 60000 }); await p.waitForTimeout(700); n.push(await p.evaluate(() => st.stats().geometries)); } assert.equal(n[2], n[1], n.join()); await ctx.close();
 });
 
 await runAll(3);
